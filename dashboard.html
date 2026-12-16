@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bari's study day</title>
+<meta name="claude:search" content="A daily study dashboard for a medical student: it shows what to do right now, a checklist of today's tasks, five-minute flashcard sessions with spaced repetition, and short visual mini-lessons with step-by-step diagrams and check questions. A progress tracker shows the review streak, cards per day and scores by subject. Like a planner, to-do list and Anki-style flashcard app on one page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f3ff,#120c26);--card:light-dark(#fff,#1b1436);--ink:light-dark(#1b1036,#f1ecff);--mute:light-dark(#5d5578,#aea6cc);
+--line:light-dark(#e2dcf3,#2e2650);--blue:light-dark(#5b2edb,#7b55f0);--deep:light-dark(#3d1aa8,#4a2bb8);--soft:light-dark(#efeafd,#241c45);--pink:#f0446e;--sun:#ffd23f;--sun2:#e0a800;--ok:light-dark(#11805a,#3fcf94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}h2{font-size:24px;font-weight:900}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;padding:10px 18px;min-height:44px;font-weight:900;background:var(--soft);color:var(--ink);border-bottom:4px solid var(--line);transition:transform .08s}
+button:active:not(:disabled){transform:translateY(2px);border-bottom-width:2px}
+button.pri{background:var(--blue);color:#fff;border-bottom-color:var(--deep)}button.hot{background:var(--sun);color:#2a0e73;border-bottom-color:var(--sun2)}
+button.x,.lessons button,.chips button,.sw button,.tabs button,.opt{border-bottom-width:2px}button.x{border-bottom:0}
+button.ghost{background:transparent;border:2px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+input,select,textarea{font-size:16px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px}
+textarea{width:100%;min-height:80px;resize:vertical}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.band{background:var(--blue);color:#fff;padding:24px 0 28px}
+.band .date{margin:0;opacity:.85;font-weight:700}
+.band h1{font-size:clamp(32px,6vw,50px);font-weight:900;margin:4px 0 16px}
+.now{background:#fff;color:#1b1036;border-radius:22px;padding:20px 22px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+.now .lbl{font-weight:800;color:#56637f;font-size:14px}
+.now h3{font-size:clamp(24px,4vw,34px);font-weight:900;margin:2px 0 6px}
+.now .meta{color:#56637f;font-weight:700}
+.bar{height:10px;border-radius:9px;background:#efeafd;overflow:hidden;margin:12px 0 10px}.bar i{display:block;height:100%;background:var(--pink)}
+.go{border-left:2px solid #e3e9f5;padding-left:20px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.go p{margin:0;font-weight:800}
+.go button{text-align:left;background:#efeafd;color:#1b1036;border-bottom-color:#d9cff7}.go button.hot{background:var(--sun);color:#2a0e73;border-bottom-color:var(--sun2)}
+.quiet{margin:12px 0 0;font-weight:700;opacity:.9;font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;padding-top:24px!important;padding-bottom:8px!important}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.note{color:var(--mute);font-size:14px;margin:6px 0 0}
+ol.plan{list-style:none;padding:0;margin:0 0 24px}
+.plan li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+.plan .t{font-weight:800;color:var(--mute);font-size:14px}
+.plan li.on{background:var(--soft);border-radius:10px;padding:9px 10px;border-color:transparent}.plan li.on .t{color:var(--pink)}
+.plan li.past{opacity:.5}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px;flex:none}
+.tag{display:inline-flex;align-items:center;font-size:13px;font-weight:800;color:var(--mute);white-space:nowrap}
+.edit li{grid-template-columns:minmax(0,1fr)}
+.erow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.erow input[type=time]{width:120px}.erow .ti{flex:1 1 160px}
+.x{background:transparent;color:var(--mute);min-width:44px;padding:6px}
+form.add{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}form.add .tx{flex:1 1 200px}form.add input[type=time]{width:120px}
+ul.tasks{list-style:none;padding:0;margin:0}
+.tasks li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:2px 0;flex-wrap:wrap}
+.tasks input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--pink);flex:none;margin:10px}
+.tasks .tx{flex:1 1 150px;border:0;background:transparent;padding:6px 4px;min-height:40px}
+.tasks li.done .tx{text-decoration:line-through;color:var(--mute)}
+.tasks .when{font-size:13px;font-weight:800;color:var(--mute)}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{min-height:40px}.tabs button.sel{background:var(--ink);color:var(--card)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips button{min-height:36px;padding:5px 11px;font-size:14px;background:transparent;border:2px solid var(--line)}
+.chips button.sel{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.flash{border-radius:16px;background:var(--soft);padding:22px;min-height:250px;display:flex;flex-direction:column;gap:12px}
+.flash .q{font-size:21px;font-weight:800;line-height:1.3}
+.flash .a{border-top:2px dashed var(--line);padding-top:12px;font-size:17px}
+.pips{display:flex;gap:4px}.pips i{flex:1;height:6px;border-radius:4px;background:var(--line)}.pips i.d{background:var(--pink)}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:auto}
+.grades button{padding:8px 4px;font-size:14px;line-height:1.2}.grades small{display:block;font-weight:700;opacity:.8}
+.g0{background:#ffdbe4;color:#8a1030}.g1{background:#ffecc9;color:#714400}.g2{background:#d4f3e4;color:#0b5e40}.g3{background:#dbe6ff;color:#173f9a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+details{border-top:1px solid var(--line);margin-top:12px}
+summary{cursor:pointer;font-weight:800;padding:12px 0;min-height:44px}
+details .in{display:grid;gap:8px;padding-bottom:14px}
+.lessons{list-style:none;padding:0;margin:0}
+.lessons li{border-bottom:1px solid var(--line)}
+.lessons button{width:100%;text-align:left;background:transparent;border-radius:0;padding:12px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.lessons b{font-size:17px;font-weight:900}.lessons .m{font-size:13px;color:var(--mute);font-weight:700}
+.lessons .sc{grid-row:span 2;font-size:14px;font-weight:900;color:var(--ok)}
+.lview h3{font-size:24px;font-weight:900;margin:4px 0 12px}
+figure{margin:0 0 12px;background:var(--soft);border-radius:14px;padding:10px}
+.dg{width:100%;height:auto;display:block}
+.dg text{font:700 14px Nunito,system-ui,sans-serif;fill:var(--ink)}
+.dg .m{fill:var(--mute);font-weight:600}.dg .w{fill:#fff}.dg .d{fill:#13203b}
+.dg .ln{stroke:var(--ink);fill:none;stroke-width:2}.dg .lm{stroke:var(--mute);fill:none;stroke-width:1.5}
+.dg .bl{stroke:var(--blue);fill:none;stroke-width:3}.dg .pk{stroke:var(--pink);fill:none;stroke-width:3}
+.dg .fb{fill:var(--blue)}.dg .fp{fill:var(--pink)}.dg .fs{fill:var(--card);stroke:var(--line);stroke-width:2}
+.dg [data-k]{transition:opacity .45s ease}
+.dg .now .fs,.dg .fs.now{stroke:var(--pink);stroke-width:3}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.flow span{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:800;font-size:14px;transition:opacity .4s}
+.flow span.now{border-color:var(--pink)}.flow span.off{opacity:.25}.flow i{color:var(--mute);font-style:normal}
+.steptx{font-size:18px;font-weight:700;min-height:84px;margin:0 0 12px}
+.sdots{display:flex;gap:6px;margin-bottom:12px}.sdots i{width:26px;height:6px;border-radius:4px;background:var(--line)}.sdots i.d{background:var(--pink)}
+.opt{display:block;width:100%;text-align:left;margin:6px 0;background:var(--card);border:2px solid var(--line);font-weight:700}
+.opt.right{border-color:var(--ok)}.opt.wrong{border-color:var(--pink)}
+.why{font-size:15px;color:var(--mute);margin:4px 0 14px}
+.prog{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px}
+.big{font-size:52px;font-weight:900;line-height:1}.big small{font-size:18px;font-weight:800;color:var(--mute)}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:120px;margin-top:16px}
+.days div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:stretch}
+.days i{display:block;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}.days div.t i{background:var(--pink)}
+.days span{font-size:11px;color:var(--mute);text-align:center;font-weight:700;margin-top:3px}
+table.sub{width:100%;border-collapse:collapse;font-size:15px}
+.sub th{text-align:left;font-size:13px;color:var(--mute);font-weight:800;padding:6px 6px 6px 0}
+.sub td{padding:8px 6px 8px 0;border-top:1px solid var(--line);vertical-align:middle}
+.mini{height:8px;border-radius:5px;background:var(--line);overflow:hidden;min-width:60px}.mini i{display:block;height:100%;background:var(--blue)}
+.subs{display:grid;gap:8px;margin:12px 0}.subs .erow input{flex:1 1 160px}
+.sw{display:flex;gap:4px}.sw button{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:3px solid transparent}.sw button.sel{border-color:var(--ink)}
+.gen{display:grid;gap:6px}.gen div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:14px}
+footer{color:var(--mute);font-size:14px;padding:6px 18px 30px;text-align:center}
+.sr{position:absolute;left:-9999px}
+section.wrap{padding-bottom:22px}
+
+.stats{display:flex;gap:26px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
+.st{display:flex;align-items:center;gap:10px;font-weight:900;font-size:28px;line-height:1}.st small{display:block;font-size:13px;font-weight:700;opacity:.85}
+.st svg{flex:none}
+.g0{background:#ffdbe4;color:#8a1030;border-bottom-color:#f5a9bb}.g1{background:#ffecc9;color:#714400;border-bottom-color:#f2cf8e}.g2{background:#d4f3e4;color:#0b5e40;border-bottom-color:#9fdcbf}.g3{background:#e4dcff;color:#3d1aa8;border-bottom-color:#c4b4fb}
+.path{position:relative;padding:6px 0 10px}
+.node{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;margin:4px 0}
+.node .ball{width:68px;height:68px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:22px;font-weight:900;border-bottom-width:6px}
+.node .ball.done{background:var(--sun);color:#2a0e73;border-bottom-color:var(--sun2)}
+.node .ball.ready{background:var(--blue);color:#fff;border-bottom-color:var(--deep)}
+.node .ball.make{background:var(--soft);color:var(--mute);border-bottom-color:var(--line)}
+.node b{display:block;font-size:16px;line-height:1.25}.node span{font-size:13px;color:var(--mute);font-weight:700}
+.toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-30px);opacity:0;background:var(--sun);color:#2a0e73;font-weight:900;padding:10px 18px;border-radius:14px;border-bottom:4px solid var(--sun2);z-index:20;transition:all .3s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.party{text-align:center;padding:18px 10px}.party .big{font-size:44px}.party svg{display:block;margin:0 auto 6px}
+.burst i{position:absolute;width:8px;height:14px;border-radius:3px;animation:fall 1.1s ease-out forwards}
+@keyframes fall{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+@media(max-width:900px){main,.prog{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.now{grid-template-columns:minmax(0,1fr)}.go{border-left:0;padding-left:0;border-top:2px solid #e3e9f5;padding-top:14px}.plan li{grid-template-columns:78px minmax(0,1fr)}.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.days span{font-size:9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#fromNotes,#mkLesson{display:none}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <p class="date" id="date"></p>
+  <h1 id="hello">Hi Bari</h1>
+  <div class="stats" id="stats"></div>
+  <div class="now">
+   <div id="now"><div class="lbl">Right now</div><h3>Loading your day</h3></div>
+   <div class="go">
+    <p>Got 5 minutes?</p>
+    <button class="hot" data-jump="cards" id="goCards">Review 10 cards</button>
+    <button data-jump="lessons" id="goLesson">Next stop on your lesson path</button>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="wrap">
+ <section class="box" id="today">
+  <div class="hd"><h2>Today's plan</h2><button class="ghost" id="editPlan">Edit routine</button></div>
+  <ol class="plan" id="plan"></ol>
+  <div class="hd"><h2>Tasks</h2></div>
+  <form class="add" id="taskForm">
+   <label class="sr" for="tText">New task</label>
+   <input class="tx" id="tText" placeholder="e.g. Cards from Pathophysiology L3" autocomplete="off">
+   <label class="sr" for="tSub">Subject</label><select id="tSub"></select>
+   <label class="sr" for="tTime">When</label><input type="time" id="tTime">
+   <button class="pri">Add</button>
+  </form>
+  <ul class="tasks" id="tasks"></ul>
+ </section>
+
+ <section class="box" id="study">
+  <div class="tabs" role="tablist"><button data-tab="cards" id="tabCards">Cards</button><button data-tab="lessons" id="tabLessons">Lesson path</button></div>
+  <div id="paneCards">
+   <div class="chips" id="filter"></div>
+   <div class="flash" id="flash"></div>
+   <details id="fromNotes"><summary>Make cards from a lecture in your notes</summary>
+    <div class="in">
+     <select id="nLec"><option value="">Loading your lectures…</option></select>
+     <button class="pri" id="nGo">Make 5 cards with Claude</button>
+     <div class="gen" id="nOut"></div>
+    </div>
+   </details>
+   <details><summary>Write your own card</summary>
+    <div class="in">
+     <select id="cSub"></select>
+     <textarea id="cQ" placeholder="Question. Try starting with Why or How"></textarea>
+     <textarea id="cA" placeholder="Answer, in your own words"></textarea>
+     <button class="pri" id="cSave">Save card</button>
+    </div>
+   </details>
+  </div>
+  <div id="paneLessons" hidden>
+   <div class="chips" id="pathSub"></div>
+   <div id="lessonArea"></div>
+   <details id="mkLesson"><summary>Make a lesson about one confusing part</summary>
+    <div class="in">
+     <select id="lLec"><option value="">Loading your lectures…</option></select>
+     <input id="lFocus" placeholder="Optional: the part you find confusing">
+     <button class="pri" id="lGo">Make a lesson with Claude</button>
+     <p class="note" id="lMsg"></p>
+    </div>
+   </details>
+  </div>
+ </section>
+</main>
+
+<section class="wrap" id="progress">
+ <div class="box">
+  <div class="hd"><h2>Your progress</h2></div>
+  <div class="prog">
+   <div>
+    <div class="big" id="pStreak"></div>
+    <p class="note" id="pWeek"></p>
+    <div class="days" id="pDays" aria-label="Cards reviewed each day, last 14 days"></div>
+   </div>
+   <div>
+    <table class="sub"><thead><tr><th>Subject</th><th>Cards learned</th><th>Recall score</th><th>Lessons</th></tr></thead><tbody id="pSubs"></tbody></table>
+    <p class="note">Recall score is the share of reviews you marked Good or Easy. Learned means seen at least once and not forgotten since.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="wrap">
+ <div class="box">
+  <div class="hd"><h2>Your subjects</h2><button class="ghost" id="addSub">Add subject</button></div>
+  <p class="note">Semester 2. Rename, recolour or add more any time.</p>
+  <div class="subs" id="subs"></div>
+ </div>
+</section>
+<footer id="sync">Saved on this device</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number);return dstr(new Date(y,m-1,d+n))};
+const rid=()=>Math.random().toString(36).slice(2,10);
+const mins=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const COLORS=['#1d5fd6','#e03b5a','#0f9d6e','#8b5cf6','#e07b00','#0e9fb5'];
+const NEWMAX=8,SESSION=10;
+
+const DEF_SUBJ=[['mcb','MCB','#8b5cf6'],['path','Pathophysiology','#e03b5a'],['rsch','Research methodology','#1d5fd6'],['disa','Disaster medicine','#e07b00'],['eco','Ecology','#0f9d6e'],['sport','Sports for health','#0e9fb5']].map(([id,name,color])=>({id,name,color}));
+const DEF_ROUTINE=[
+ ['07:00','07:10','5-minute cards with breakfast',''],
+ ['07:30','15:00','Classes',''],
+ ['15:30','15:40','Blank-page recall: what did today\'s lectures say?',''],
+ ['19:30','19:40','One visual mini-lesson',''],
+ ['21:00','21:05','Plan tomorrow\'s tasks','']
+].map(([s,e,t,sub],i)=>({id:'r'+i,start:s,end:e,title:t,sub}));
+
+const CARDS=[
+['d1','disa','Why do we triage in a disaster instead of treating whoever we reach first?','Demand is greater than resources. Triage sorts victims by severity so we do the greatest good for the greatest number and give care in time.'],
+['r1','rsch','A bigger sample fixes which kind of error, random or systematic? Why?','Random error: it scatters both ways and averages out as the sample grows. Bias pushes in one direction, so a bigger sample just repeats it.'],
+['p1','path','Why do cells swell in reversible injury?','Less ATP means the energy-dependent ion pumps in the membrane fail, so sodium and water flow in (hydropic change, vacuolar degeneration).'],
+['m1','mcb','Why does mutant RAS keep a cell dividing?','RAS normally switches itself off by hydrolysing GTP to GDP. The mutant hydrolyses GTP too slowly, so the growth signal stays on.'],
+['e1','eco','In the medical ecology model, what are the three parts and what links them?','Host, agent and environment. The environment connects host and agent. An agent can be a microbe, or even sodium when there is too much.'],
+['s1','sport','How do you estimate maximum heart rate and heart rate reserve?','HRmax = 220 − age. Heart rate reserve = HRmax − resting heart rate.'],
+['d2','disa','START triage: a victim gets up and walks to you. What tag, and why start by calling out?','GREEN. If they can walk, airway, breathing and circulation are working. Calling out sorts the walking wounded at once and frees you for those who can\'t move.'],
+['r2','rsch','Type I vs type II error, using a green tea and blood pressure study?','Type I (false positive): concluding green tea lowers BP when it doesn\'t; usually capped at α = 0.05. Type II (false negative): concluding it doesn\'t when it does.'],
+['p2','path','Why does necrosis cause inflammation but apoptosis doesn\'t?','In necrosis membranes fall apart and enzymes leak out, which calls in inflammation. Apoptosis is regulated: the cell packages itself up and is cleared quietly.'],
+['m2','mcb','What is a regulatory mutation?','A mutation in a non-coding sequence that controls a gene. It changes when or how much the gene is expressed, not the protein\'s structure.'],
+['e2','eco','Blum\'s model: rank its four factors from least to most impact on a population\'s health.','Heredity, then health care services, then behaviour, then environment (the biggest).'],
+['s2','sport','By %HRmax, what counts as moderate and vigorous intensity?','Moderate: 50–70% of HRmax. Vigorous: 70–85% (American Heart Association).'],
+['d3','disa','START: an adult breathes 34 times a minute. What tag? Do you check the pulse next?','RED, and you stop there for this victim. A respiratory rate over 30 is enough for immediate.'],
+['r3','rsch','What does p < 0.05 let you do, and what doesn\'t it mean?','Reject the null hypothesis: if there were truly no effect, a result this extreme would come up less than 5% of the time. It isn\'t the chance your hypothesis is true or how big the effect is.'],
+['p3','path','Why can blood tests detect a heart attack or liver damage?','Necrotic cells leak their intracellular proteins into the circulation, and some are tissue-specific (e.g. troponin from heart muscle).'],
+['m3','mcb','Proto-oncogene vs tumour suppressor: why does one need one hit and the other two?','An oncogene is a gain of function, so one mutated copy is enough to push growth. A tumour suppressor is a brake: you have to lose both copies to lose the brake.'],
+['e3','eco','Primary vs secondary prevention in the natural history of disease?','Primary: stop healthy people getting sick, before the agent reaches the host (prepathogenesis). Secondary: catch and treat the disease early in pathogenesis so it doesn\'t get worse.'],
+['s3','sport','The talk test: how do you tell light, moderate and vigorous?','Light: you can sing. Moderate: you can talk but not sing. Vigorous: only a few words before pausing for breath.'],
+['d4','disa','START: a victim isn\'t breathing. You position the airway. What next?','Breathes after positioning: RED. Still not breathing (apnoea): BLACK, and move on.'],
+['r4','rsch','What is the Hawthorne effect and how do you limit it?','People change their behaviour because they know they are being observed, not because of the intervention. Limit it with randomisation and blinding.'],
+['p4','path','Acute inflammation: which mechanism gives redness and heat, which gives swelling, which gives pain?','Redness and heat: vasodilation. Swelling: increased vascular permeability, fluid and protein leak out (exudate). Pain: chemical mediators stimulating nerve endings.'],
+['m4','mcb','How do miRNA and lncRNA silence genes?','miRNA (about 22 nt) binds mRNA and represses translation. lncRNA binds chromatin and blocks RNA polymerase from the coding genes there.'],
+['e4','eco','One Health: what are its three areas of work, and why does it matter?','Food safety, control of zoonoses, and fighting antibiotic resistance. Human health is tied to animals and the shared environment, as COVID-19 starting in bats showed.'],
+['s4','sport','What does FITT stand for, and the weekly target for moderate exercise?','Frequency, Intensity, Time, Type. Moderate: about 5 times a week, 150–300 minutes. Vigorous: 3 times, 75–150 minutes.'],
+['d5','disa','START perfusion check: what makes a victim RED here?','No radial pulse, or capillary refill over 2 seconds. Control obvious bleeding with a pressure bandage.'],
+['r5','rsch','Descriptive vs analytic study?','Descriptive answers what, who, where, when (e.g. prevalence) with no hypothesis test. Analytic tests an association between exposure and outcome, with a comparison group (why and how).'],
+['p5','path','Acute vs chronic inflammation: main cells and time course?','Acute: neutrophils, minutes to days, innate. Chronic: macrophages, lymphocytes and plasma cells, weeks to months, with tissue destruction and fibrosis.'],
+['e5','eco','What does the wellness model say about being sick or healthy?','They are a spectrum, not two boxes. Disease like diabetes was developing long before symptoms or diagnosis.'],
+['s5','sport','What is 1 MET?','The energy you use at rest. METs compare your working metabolic rate with your resting rate.'],
+['d6','disa','START mental status: breathing under 30, radial pulse present. Then?','Give a simple command. Can\'t follow it: RED. Follows it: YELLOW (treatment can be delayed).'],
+['r6','rsch','Where is recall bias a problem and how do you reduce it?','In retrospective studies like case-control, where cases remember exposures differently. Blind and train data collectors and keep the recall period short.'],
+['p6','path','What is a granuloma, and when does one form?','A collection of activated (epithelioid) macrophages ringed by lymphocytes and plasma cells. It forms when the body can\'t get rid of the agent, e.g. TB or a foreign body.'],
+['s6','sport','Name four long-term effects of regular exercise training.','Higher VO₂max, lower resting heart rate and blood pressure, more muscle mass, better insulin sensitivity, more mitochondria and fat oxidation.'],
+['d7','disa','Why is START changed for children (JumpSTART)?','An apnoeic child more often has a primary breathing problem and may be saved: if there is a pulse, give 5 rescue breaths. Normal RR is 15–45, and AVPU replaces obeying commands.']
+].map(([id,sub,q,a])=>({id,sub,q,a}));
+
+/* ---- visual lessons: each diagram element has data-k="from[-to]" ---- */
+const T=(x,y,s,c='')=>`<text x="${x}" y="${y}" class="${c}">${s}</text>`;
+const tagBox=(x,y,w,fill,txt,dark)=>`<rect x="${x}" y="${y}" width="${w}" height="30" rx="8" fill="${fill}"/><text x="${x+w/2}" y="${y+20}" text-anchor="middle" class="${dark?'d':'w'}">${txt}</text>`;
+const LESSONS=[
+{id:'Ldisa',sub:'disa',lec:'L9 Disaster Triage',title:'START triage in one minute',min:5,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="START triage flow: walk, breathing, perfusion, mental status">
+ ${[[1,20,'1  Can they walk?'],[2,100,'2  Breathing? Rate over 30?'],[3,180,'3  Radial pulse? Refill ≤ 2 s?'],[4,260,'4  Obeys a simple command?']].map(([k,y,s])=>`<g data-k="${k}"><rect class="fs" x="10" y="${y}" width="300" height="50" rx="10"/>${T(26,y+31,s)}</g>`).join('')}
+ ${[1,2,3].map(k=>`<path data-k="${k+1}" class="lm" d="M160 ${k*80-10}v20"/>`).join('')}
+ <g data-k="1">${tagBox(340,30,130,'#2f9e44','GREEN: walk away')}</g>
+ <g data-k="2">${tagBox(340,90,130,'#e03131','RR over 30: RED')}${tagBox(480,90,150,'#1b1b1b','Still no breath: BLACK')}${tagBox(340,124,290,'#e03131','Breathes once airway opened: RED')}</g>
+ <g data-k="3">${tagBox(340,190,290,'#e03131','No radial pulse or refill over 2 s: RED')}</g>
+ <g data-k="4">${tagBox(340,250,130,'#e03131','No: RED')}${tagBox(480,250,150,'#f0b400','Yes: YELLOW',1)}${T(340,305,'Under a minute each, then the next victim.','m')}</g></svg>`,
+ steps:['Call out to everyone. Anyone who can walk goes to a meeting point: GREEN. Walking means airway, breathing and circulation are working. Then go to the closest victim who can\'t walk.',
+ 'Respiration. Not breathing? Open the airway. Still nothing: BLACK. Breathes once you open it: RED. Breathing over 30 a minute: RED. Under 30: keep going.',
+ 'Perfusion. No radial pulse, or capillary refill over 2 seconds: RED. Press-bandage any obvious bleeding on the way.',
+ 'Mental status. Can\'t follow a simple command: RED. Can: YELLOW, treatment can wait. Tag, then move on.'],
+ checks:[{q:'A man breathes 34 a minute, has a radial pulse and answers you. Tag?',o:['Yellow','Red','Green'],a:1,w:'Respiratory rate over 30 is RED at step 2. You stop there and tag him.'},
+ {q:'A woman isn\'t breathing. You open her airway and she starts breathing. Tag?',o:['Black','Yellow','Red'],a:2,w:'Breathing only after airway positioning means RED, immediate.'}]},
+{id:'Lpath',sub:'path',lec:'L5 Intro to Pathophysiology of Inflammation',title:'Acute inflammation, step by step',min:5,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="Blood vessel widening, leaking fluid and releasing neutrophils towards an injury">
+ ${T(20,40,'Blood flow →','m')}
+ <rect data-k="1-1" x="0" y="110" width="640" height="80" fill="#f0446e" opacity=".16"/>
+ <rect data-k="2" x="0" y="90" width="640" height="120" fill="#f0446e" opacity=".16"/>
+ <path data-k="1-1" class="ln" d="M0 110H640M0 190H640"/>
+ <path data-k="2-2" class="ln" d="M0 90H640M0 210H640"/>
+ <path data-k="3" class="ln" d="M0 90H640M0 210H250M275 210H320M345 210H400M425 210H640"/>
+ ${[[60,150],[140,135],[220,160],[300,140],[380,158],[470,138],[560,152]].map(([x,y])=>`<ellipse data-k="1" cx="${x}" cy="${y}" rx="14" ry="7" fill="#e03131" opacity=".55"/>`).join('')}
+ <g data-k="1"><path class="pk" d="M500 290l10-14 4 16 12-8-4 16 16 2-14 8"/>${T(380,320,'Injury: mast cells release histamine','m')}</g>
+ <g data-k="2-2">${T(20,80,'Vessel widens: red and hot','')}</g>
+ <g data-k="3">${[[262,232],[290,250],[335,236],[360,262],[412,240],[300,276]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" class="fb" opacity=".7"/>`).join('')}${T(20,250,'Fluid + protein leak: swelling','')}</g>
+ <g data-k="4"><circle cx="180" cy="196" r="12" class="fp"/><circle cx="412" cy="214" r="12" class="fp"/><circle cx="470" cy="270" r="12" class="fp"/><path class="lm" d="M412 230 Q440 250 462 262"/>${T(20,80,'Neutrophils roll, stick, squeeze out','')}</g>
+ <g data-k="5"><path class="pk" d="M540 300 q15-20 30 0 t30 0 t30 0"/>${T(440,30,'Mediators hit nerves: pain','')}</g></svg>`,
+ steps:['Tissue is injured or infected. Sentinel cells recognise it. Mast cells release histamine.',
+ 'Vasodilation: the vessel widens and more blood arrives. That is the redness and heat.',
+ 'Permeability rises: fluid and protein leak out into the tissue as exudate. That is the swelling (oedema).',
+ 'Neutrophils, the main cell of acute inflammation, roll along the wall, stick, squeeze through and crawl to the injury by chemotaxis, then clear microbes and dead tissue.',
+ 'Chemical mediators stimulate nerve endings: pain. Pain and damage give loss of function. Then the response regulates itself down and the tissue repairs.'],
+ checks:[{q:'Which event causes the swelling?',o:['Vasodilation','Increased vascular permeability','Neutrophil migration'],a:1,w:'Leaky vessels let fluid and protein into the tissue: exudate, oedema.'},
+ {q:'The main cell of acute inflammation is the…',o:['Neutrophil','Macrophage','Plasma cell'],a:0,w:'Macrophages, lymphocytes and plasma cells take over in chronic inflammation.'}]},
+{id:'Lrsch',sub:'rsch',lec:'L6 Bias and Confounding',title:'Random error vs bias, as darts',min:4,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="Two dartboards: one with scattered darts around the centre, one with a tight cluster off-centre">
+ ${[170,470].map(cx=>`<g data-k="1">${[110,75,40].map(r=>`<circle cx="${cx}" cy="165" r="${r}" class="fs"/>`).join('')}<circle cx="${cx}" cy="165" r="8" class="fb"/></g>`).join('')}
+ <g data-k="2">${T(105,310,'Random error')}${[[-60,20],[45,-50],[20,60],[-30,-40],[70,30],[-15,75],[55,55],[-70,-20]].map(([x,y])=>`<circle cx="${170+x}" cy="${165+y}" r="6" class="fp"/>`).join('')}</g>
+ <g data-k="3">${T(380,310,'Bias (systematic)')}${[[510,120],[525,132],[505,136],[520,114],[533,142],[498,124],[515,148],[538,122]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6" class="fp"/>`).join('')}</g>
+ <g data-k="4"><path class="ln" d="M160 155l20 20M180 155l-20 20" stroke-width="4"/>${T(20,30,'Average lands on target')}<path class="ln" d="M508 120l20 20M528 120l-20 20" stroke-width="4"/>${T(420,30,'More darts, same miss')}</g></svg>`,
+ steps:['Picture every measurement as a dart thrown at the true value, the bullseye.',
+ 'Random error: darts scatter both ways around the truth, e.g. blood pressure moving with breathing, pain or a nervous patient. It can be estimated and averaged out.',
+ 'Systematic error, or bias: darts land together but off target, always in one direction. A cuff too small for the arm reads every patient 10–20 mmHg high.',
+ 'A bigger sample shrinks random error, so the average lands on target. Bias stays fixed however many you measure. You fix it with design: the right cuff, randomisation, blinding.'],
+ checks:[{q:'Doubling the sample size mainly reduces…',o:['Random error','Bias','Both equally'],a:0,w:'Bias is fixed in one direction, so more people just repeat it.'},
+ {q:'A cuff too small reads everyone\'s BP high. This is…',o:['Random error','Systematic error','Type II error'],a:1,w:'It pushes every reading the same way: systematic error, a bias.'}]},
+{id:'Lmcb',sub:'mcb',lec:'L7 Oncogenesis',title:'RAS: the growth switch that sticks',min:5,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="Growth factor signal from receptor through RAS, RAF and MAPK to the nucleus">
+ <path class="lm" d="M0 90H640" stroke-width="6" opacity=".5"/>${T(560,80,'membrane','m')}
+ <g data-k="1"><circle cx="120" cy="30" r="12" class="fb"/>${T(140,35,'growth factor','m')}<rect x="98" y="55" width="18" height="70" rx="8" class="fb"/><rect x="124" y="55" width="18" height="70" rx="8" class="fb"/>${T(40,150,'receptor pairs up','m')}</g>
+ <g data-k="1-1"><rect class="fs" x="190" y="110" width="140" height="44" rx="10"/>${T(205,138,'RAS–GDP (off)')}</g>
+ <g data-k="2"><rect x="190" y="110" width="140" height="44" rx="10" class="fp"/><text x="205" y="138" class="w">RAS–GTP (on)</text></g>
+ <g data-k="3"><path class="ln" d="M330 132h30"/><rect class="fs" x="362" y="110" width="80" height="44" rx="10"/>${T(380,138,'RAF')}<path class="ln" d="M442 132h30"/><rect class="fs" x="474" y="110" width="90" height="44" rx="10"/>${T(490,138,'MAPK')}<path class="ln" d="M519 154v50"/><ellipse cx="519" cy="260" rx="110" ry="52" class="fs"/>${T(450,258,'transcription:')}${T(450,278,'grow and divide')}</g>
+ <g data-k="4-4"><path class="bl" d="M260 160 q0 60 -60 60"/>${T(60,240,'timer: GTP → GDP, switches off')}</g>
+ <g data-k="5"><path class="pk" d="M260 160 q0 60 -60 60"/><path class="pk" d="M210 200l30 30M240 200l-30 30"/>${T(20,240,'mutant: off switch broken,','')}${T(20,262,'signal stuck ON','')}</g></svg>`,
+ steps:['A growth factor binds a receptor tyrosine kinase. Two receptors pair up (dimerise) and phosphorylate each other\'s tyrosines.',
+ 'Adapter proteins couple the receptor to RAS, which swaps GDP for GTP. RAS–GTP is the on position.',
+ 'RAS switches on RAF, a kinase cascade that ends at MAPK. MAPK reaches the nucleus and turns on transcription factors for growth and division.',
+ 'RAS has a built-in timer: it slowly hydrolyses GTP back to GDP and switches itself off.',
+ 'Mutant RAS hydrolyses GTP too slowly, so it stays on and keeps sending the divide signal. One mutated copy is enough: that is a proto-oncogene turned oncogene.'],
+ checks:[{q:'What normally switches RAS off?',o:['The growth factor leaving','Its own GTP hydrolysis','MAPK entering the nucleus'],a:1,w:'RAS turns GTP into GDP itself. Mutations that slow this keep it on.'},
+ {q:'Why is one mutated RAS copy enough to drive growth?',o:['It is a gain of function, stuck on','Both copies must be lost','It blocks DNA repair'],a:0,w:'Oncogenes act dominantly. Tumour suppressors are the ones that need both copies lost.'}]},
+{id:'Leco',sub:'eco',lec:'L1 Basic Concept of Human, Medical Ecology and Web Causations of Disease',title:'Host, agent, environment, and when to step in',min:4,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="Triangle of host, agent and environment above a timeline from prepathogenesis to pathogenesis">
+ <g data-k="1"><path class="ln" d="M320 30L140 180H500Z"/><circle cx="320" cy="30" r="9" class="fp"/><circle cx="140" cy="180" r="9" class="fb"/><circle cx="500" cy="180" r="9" class="fb"/>${T(336,36,'Agent')}${T(60,205,'Host')}${T(470,205,'Environment')}</g>
+ <g data-k="2">${T(400,60,'microbe, parasite,','m')}${T(400,78,'or too much sodium','m')}${T(10,225,'genes, immunity, behaviour','m')}${T(400,225,'physical, biological, social','m')}</g>
+ <g data-k="3"><path class="ln" d="M40 280H610"/><path class="ln" d="M320 266v28"/>${T(70,272,'Prepathogenesis','m')}${T(380,272,'Pathogenesis','m')}${T(258,316,'agent meets host','m')}</g>
+ <g data-k="4"><rect x="40" y="288" width="270" height="10" rx="5" class="fp"/>${T(40,252,'Primary prevention','')}<rect x="330" y="288" width="140" height="10" rx="5" class="fb"/>${T(400,252,'Secondary','')}</g></svg>`,
+ steps:['Disease needs three things to meet: an agent, a host, and an environment that brings them together (the medical ecology model).',
+ 'Each corner varies. The agent can be a microbe or even sodium in excess. The host brings genes, immunity and behaviour. The environment can be physical, biological or social.',
+ 'Natural history of disease: before the agent reaches the host is prepathogenesis. Once it does, the disease develops: pathogenesis.',
+ 'Primary prevention works before that line, keeping healthy people well. Secondary prevention catches disease early in pathogenesis so it doesn\'t get worse.'],
+ checks:[{q:'Handing out mosquito nets to stop malaria is…',o:['Primary prevention','Secondary prevention','Treatment'],a:0,w:'It stops the agent reaching healthy hosts, before pathogenesis.'},
+ {q:'In Blum\'s model, which factor affects population health most?',o:['Heredity','Health care services','Environment'],a:2,w:'From least to most: heredity, health services, behaviour, environment.'}]},
+{id:'Lsport',sub:'sport',lec:'Monitoring Exercise Intensity',title:'Your heart-rate zones',min:4,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="Heart rate scale for a 20-year-old showing moderate zone 100 to 140 and vigorous 140 to 170">
+ <path class="ln" d="M40 200H600"/>${[40,70,100,140,170,200].map(b=>{const x=40+(b-40)/160*560;return `<path class="lm" d="M${x} 194v12"/>${T(x-12,226,b,'m')}`}).join('')}${T(530,250,'beats/min','m')}
+ <g data-k="1"><circle cx="145" cy="200" r="8" class="fb"/>${T(110,180,'resting 70')}<circle cx="600" cy="200" r="8" class="fp"/>${T(520,180,'max 200')}</g>
+ <g data-k="2"><rect x="250" y="130" width="140" height="40" rx="8" class="fb" opacity=".85"/><text x="262" y="156" class="w">Moderate 50–70%</text></g>
+ <g data-k="3"><rect x="390" y="130" width="105" height="40" rx="8" class="fp"/><text x="400" y="156" class="w">Vigorous</text>${T(400,120,'70–85%','m')}</g>
+ <g data-k="4">${T(120,280,'can sing','m')}${T(268,280,'talk, not sing','m')}${T(400,280,'a few words','m')}<path class="lm" d="M40 262H600"/></g></svg>`,
+ steps:['Max heart rate is about 220 − age: 200 at age 20. Heart rate reserve is max minus resting: 200 − 70 = 130.',
+ 'Moderate intensity is 50–70% of HRmax: about 100–140 beats a minute at 20.',
+ 'Vigorous is 70–85%: about 140–170.',
+ 'No watch? Use the talk test. Can sing: light. Can talk but not sing: moderate. Only a few words: vigorous. Aim for 150–300 minutes of moderate a week.'],
+ checks:[{q:'At 25, the estimated HRmax is…',o:['185','195','200'],a:1,w:'220 − 25 = 195.'},
+ {q:'You can talk but not sing while cycling. Intensity?',o:['Light','Moderate','Vigorous'],a:1,w:'Talk-not-sing is the moderate zone.'}]},
+{id:'Lpath2',sub:'path',lec:'L3 The Mechanism of Cellular Injury',title:'Reversible or irreversible: a cell under stress',min:4,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="A normal cell, a swollen reversibly injured cell, and a ruptured necrotic cell">
+ <g data-k="1"><circle cx="110" cy="150" r="62" class="fs"/><circle cx="110" cy="150" r="20" class="fb" opacity=".8"/>${T(78,250,'Normal')}${T(46,280,'adapts to stress','m')}</g>
+ <g data-k="2"><path class="ln" d="M180 165h50" marker-end=""/><path class="ln" d="M222 157l10 8-10 8"/>${T(176,190,'stress','m')}<ellipse cx="330" cy="150" rx="84" ry="74" class="fs"/><circle cx="330" cy="150" r="21" class="fb" opacity=".8"/>${[[290,112],[372,118],[300,192],[368,186],[386,152]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="none" class="lm"/>`).join('')}${T(266,250,'Reversible')}${T(250,280,'swollen, vacuoles','m')}<path class="bl" d="M300 70 Q210 20 135 78"/><path class="bl" d="M146 66l-12 13 17 2"/>${T(150,36,'stress removed: recovers','')}</g>
+ <g data-k="3"><path class="ln" d="M418 165h40"/><path class="ln" d="M450 157l10 8-10 8"/><path class="pk" d="M530 86a64 64 0 0 1 58 40M596 160a64 64 0 0 1-40 56M520 214a64 64 0 0 1-50-48M470 140a64 64 0 0 1 30-46"/>${[[522,140],[540,160],[516,166]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" class="fb" opacity=".6"/>`).join('')}${[[612,120],[620,196],[456,214],[600,236],[470,96]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" class="fp"/>`).join('')}${T(470,250,'Irreversible')}${T(456,280,'membrane breaks: necrosis','m')}</g>
+ <g data-k="4">${T(150,318,'Outcome: type, duration, severity of injury + type and state of the cell','m')}</g></svg>`,
+ steps:['A healthy cell adapts to stress. Injury begins when the stress is more than it can adapt to. The main targets are mitochondria (ATP), membranes, protein synthesis, DNA and the cytoskeleton.',
+ 'Reversible injury: ATP falls, the membrane pumps fail and water flows in. The cell and its organelles swell and small clear vacuoles appear (hydropic change). Remove the stress and it recovers.',
+ 'Past the point of no return, membranes break, enzymes leak out and digest the cell: necrosis. The leak calls in inflammation, and the leaked proteins show up in blood tests.',
+ 'Which way it goes depends on the injury (type, how long, how severe) and on the cell (its type, state and how well it adapts).'],
+ checks:[{q:'Which is a sign of reversible injury?',o:['Cell swelling with small vacuoles','Membrane rupture','Cell enzymes found in the blood'],a:0,w:'Swelling comes from failing pumps and can recover. Rupture and leaked enzymes mean necrosis.'},
+ {q:'Why does necrosis raise troponin or liver enzymes in the blood?',o:['The cell makes more of them','Membranes rupture and the contents leak out','The liver stops clearing them'],a:1,w:'Leaked intracellular proteins reach the circulation, and some are tissue-specific.'}]},
+{id:'Lrsch2',sub:'rsch',lec:'L2 Research Design',title:'The ladder of study designs',min:4,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="A pyramid of study designs from case reports at the base to systematic reviews at the top">
+ ${[[1,'Case report and case series',280,560],[2,'Cross-sectional',236,480],[2,'Case-control',192,400],[2,'Cohort',148,320],[3,'Randomised controlled trial',104,240],[4,'Systematic review, meta-analysis',60,160]].map(([k,s,y,w])=>`<g data-k="${k}"><rect class="fs" x="${320-w/2}" y="${y-30}" width="${w}" height="40" rx="8"/><text x="320" y="${y-4}" text-anchor="middle">${s}</text></g>`).join('')}
+ <g data-k="1">${T(14,320,'describe','m')}</g><g data-k="2">${T(14,190,'test an','m')}${T(14,208,'association','m')}</g><g data-k="3">${T(486,90,'assign the','m')}${T(486,108,'exposure','m')}</g><g data-k="4">${T(424,24,'pool all studies','m')}</g></svg>`,
+ steps:['At the base are descriptive studies. Case reports and case series describe patients in detail. They raise hypotheses but test nothing.',
+ 'Analytic observational studies test an association with a comparison group. Cross-sectional: one point in time. Case-control: start from people with the outcome and look back. Cohort: follow an exposure forward to see who gets the outcome.',
+ 'Experimental studies: the investigator assigns the exposure. A randomised controlled trial is the strongest single design, because randomisation balances the groups.',
+ 'At the top, a systematic review gathers all the evidence on one question with defined methods, and a meta-analysis combines their results statistically.'],
+ checks:[{q:'You count how many students are anaemic today. Which design?',o:['Cross-sectional','Cohort','Case-control'],a:0,w:'Data from one population at a single point in time is cross-sectional.'},
+ {q:'Which design starts from people who already have the disease and looks back for exposures?',o:['Cohort','Case-control','Randomised trial'],a:1,w:'Case-control works backwards from the outcome, which is why recall bias is a risk.'}]},
+{id:'Ldisa2',sub:'disa',lec:'L2 Cycles of Disaster',title:'The disaster management cycle',min:4,
+ svg:`<svg viewBox="0 0 640 330" class="dg" role="img" aria-label="A cycle of four phases: prepare, golden hour response, golden week, rebuild">
+ <circle cx="320" cy="165" r="112" class="lm" opacity=".5"/>
+ <g data-k="1"><path class="bl" d="M232 95 A112 112 0 0 1 408 95"/><rect class="fs" x="230" y="20" width="180" height="44" rx="10"/><text x="320" y="48" text-anchor="middle">Before: prepare</text></g>
+ <g data-k="2"><path class="pk" d="M418 120 A112 112 0 0 1 425 205"/><rect x="440" y="140" width="190" height="50" rx="10" class="fp"/><text x="535" y="160" text-anchor="middle" class="w">Impact</text><text x="535" y="180" text-anchor="middle" class="w">golden hour: rescue</text></g>
+ <g data-k="3"><path class="bl" d="M400 245 A112 112 0 0 1 240 245"/><rect class="fs" x="215" y="270" width="210" height="44" rx="10"/><text x="320" y="298" text-anchor="middle">Golden week: respond</text></g>
+ <g data-k="4"><path class="bl" d="M215 210 A112 112 0 0 1 222 112"/><path class="bl" d="M214 124l8-14 10 12"/><rect class="fs" x="10" y="140" width="190" height="50" rx="10"/><text x="105" y="160" text-anchor="middle">After: rehabilitate,</text><text x="105" y="180" text-anchor="middle">reconstruct</text></g>
+ <g data-k="1"><text x="320" y="170" text-anchor="middle" class="m">a cycle</text></g></svg>`,
+ steps:['Before a disaster: mitigation, prevention and preparedness. Map hazards and resources, keep emergency money ready, and agree roles with local government, SAR, police and NGOs.',
+ 'Impact. The golden hour is for rescue and relief: most lives that can be saved are saved in this first hour.',
+ 'The golden week: respond to further damage, which is where disaster-related deaths are prevented. Map victims and refugees, coordinate aid, give shelter, food and health care.',
+ 'After: rehabilitation (housing, care, follow-up of psychotrauma), reconstruction and empowerment. What was learned feeds the next preparation, so it is a cycle. In Indonesia, BNPB oversees it.'],
+ checks:[{q:'When are most savable lives saved?',o:['The golden hour','The golden week','Reconstruction'],a:0,w:'Rescue and relief in the first hour save the majority.'},
+ {q:'Hazard mapping belongs to which phase?',o:['Before: preparedness','Golden hour','Rehabilitation'],a:0,w:'Mapping hazards and resources is part of pre-disaster planning.'}]},
+{id:'Lsport2',sub:'sport',lec:'Exercise Program',title:'One bout of exercise, done right',min:4,
+ svg:`<svg viewBox="0 0 640 300" class="dg" role="img" aria-label="Timeline of a workout: warm-up, conditioning, cool-down, with heart rate rising and falling">
+ ${T(20,30,'heart rate','m')}<path class="lm" d="M20 230H620"/>
+ <g data-k="1"><rect x="20" y="240" width="110" height="34" rx="8" fill="#ffd23f"/><text x="75" y="262" text-anchor="middle" class="d">Warm-up</text><path class="pk" d="M20 200 Q75 196 130 120"/>${T(26,294,'5–10 min','m')}</g>
+ <g data-k="2"><rect x="136" y="240" width="360" height="34" rx="8" class="fb"/><text x="316" y="262" text-anchor="middle" class="w">Conditioning: cardio, strength, flexibility</text><path class="pk" d="M130 120 Q180 70 230 72 H460 Q480 72 496 80"/>${T(250,294,'up to about 60 min','m')}</g>
+ <g data-k="3"><rect x="502" y="240" width="118" height="34" rx="8" class="fs"/><text x="561" y="262" text-anchor="middle">Cool-down</text><path class="pk" d="M496 80 Q560 120 620 196"/>${T(520,294,'ease down','m')}</g>
+ <g data-k="4">${T(170,140,'Frequency · Intensity · Time · Type','')}${T(170,162,'moderate 150–300 min a week','m')}</g></svg>`,
+ steps:['Warm up for at least 5–10 minutes: easy aerobic work, dynamic stretching and mobility drills. It raises body temperature and blood flow to muscle, which cuts soreness and injury risk.',
+ 'Conditioning is the main work for your goal: up to about 60 minutes of cardio, strength, flexibility, or a mix.',
+ 'Cool down: bring your heart rate down gradually instead of stopping dead.',
+ 'Plan the week with FITT: Frequency, Intensity, Time and Type. Moderate exercise: about 5 times, 150–300 minutes a week. Vigorous: 3 times, 75–150 minutes.'],
+ checks:[{q:'How long should a warm-up last?',o:['1–2 minutes','At least 5–10 minutes','30 minutes'],a:1,w:'5–10 minutes is enough to prime the heart and muscles.'},
+ {q:'"Swimming or weights?" is which part of FITT?',o:['Intensity','Time','Type'],a:2,w:'Type is the kind of exercise you choose.'}]},
+{id:'Lstudy',sub:'',title:'Why 5 minutes a day beats cramming',min:3,
+ svg:`<svg viewBox="0 0 640 300" class="dg" role="img" aria-label="Forgetting curves: one steep drop after cramming, one sawtooth staying high with short reviews">
+ <path class="lm" d="M60 270H620M60 270V30"/>${T(66,24,'How much you remember','m')}${T(560,292,'days →','m')}
+ <g data-k="1"><path class="pk" d="M60 50C140 200 260 245 620 262"/>${T(330,236,'Cram once','')}</g>
+ <g data-k="2"><path class="bl" d="M60 50Q100 120 150 140L150 50Q220 100 290 112L290 50Q370 80 450 88L450 50Q540 66 620 72"/>${[150,290,450].map(x=>`<circle cx="${x}" cy="50" r="7" class="fb"/>`).join('')}${T(160,40,'each dot = a 5-minute review','m')}</g>
+ <g data-k="3">${T(470,108,'drops get slower','')}</g></svg>`,
+ steps:['Cram the night before and memory shoots up, then most of it is gone within days.',
+ 'A quick recall just as you are about to forget resets the curve. Five minutes is enough.',
+ 'Each review makes the next drop slower, so the gaps grow: 1 day, 3 days, a week. The cards here schedule that for you.'],
+ checks:[{q:'You knew a card easily. When should you see it next?',o:['Tomorrow, to be safe','Later than last time','Never again'],a:1,w:'Easy cards get longer gaps, so your minutes go on what you\'re about to forget.'},
+ {q:'Which builds memory best?',o:['Re-reading notes','Highlighting','Testing yourself, then checking'],a:2,w:'Pulling the answer out of your head is the practice the exam asks for.'}]}
+];
+
+/* ---------- storage: one doc per item ---------- */
+const LKEY='bari-study-v2';
+let D={};try{D=(window.__SAVED&&typeof window.__SAVED==='object')?window.__SAVED:(JSON.parse(localStorage.getItem(LKEY)||'{}')||{})}catch(e){D={}}window.__STATE=D;
+let col=null,ready=false;const pend=new Set(),chains={};
+const saveLocal=()=>{window.__STATE=D;window.__DIRTY=(window.__DIRTY||0)+1;try{localStorage.setItem(LKEY,JSON.stringify(D))}catch(e){}};
+const setSync=t=>{$('#sync').textContent=t};
+const queue=(k,fn)=>{chains[k]=(chains[k]||Promise.resolve()).then(fn).catch(e=>setSync(e&&e.code==='quota_exceeded'?'Storage is full: delete some cards or tasks.':'Could not save online just now. It is kept on this device.'))};
+function put(k,o){D[k]=o;saveLocal();if(col&&ready)queue(k,()=>col.doc(k).set(o));else pend.add(k)}
+function del(k){delete D[k];saveLocal();if(col&&ready)queue(k,()=>col.doc(k).delete());else pend.add(k)}
+const keys=p=>Object.keys(D).filter(k=>k.startsWith(p));
+
+const subjects=()=>D.subjects?.list||DEF_SUBJ;
+const subj=id=>subjects().find(s=>s.id===id);
+const routine=()=>D.routine?.list||DEF_ROUTINE;
+const log=()=>{const l=D.log||{};const c=o=>JSON.parse(JSON.stringify(o||{}));return{days:c(l.days),ok:c(l.ok),newDays:c(l.newDays),extra:c(l.extra),subs:c(l.subs),xpd:c(l.xpd),xp:l.xp||0}};
+const tag=id=>{const s=subj(id);return s?`<span class="tag"><i class="dot" style="background:${esc(s.color)}"></i>${esc(s.name)}</span>`:''};
+const subOpts=(sel,blank)=>(blank?`<option value="">${blank}</option>`:'')+subjects().map(s=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${esc(s.name)}</option>`).join('');
+
+/* ---------- XP and celebrations ---------- */
+const FLAME='<svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path d="M17 2C19 10 30 14 30 25a13 13 0 0 1-26 0c0-6 4-9 6-13 1 4 3 6 5 6 0-6-1-11 2-16Z" fill="#ffd23f"/><path d="M17 20c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7Z" fill="#ff8a3d"/></svg>';
+function addXP(n){const l=log(),t=today();l.xp=(l.xp||0)+n;l.xpd[t]=(l.xpd[t]||0)+n;put('log',l);toast('+'+n+' XP')}
+let tt=null;function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),1300)}
+function burst(host){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const b=document.createElement('div');b.className='burst';b.style.cssText='position:relative;height:0';
+ const cs=['#ffd23f','#5b2edb','#f0446e','#3fcf94'];b.innerHTML=Array.from({length:24},(_,i)=>`<i style="left:50%;top:-40px;background:${cs[i%4]};--dx:${Math.round(Math.cos(i)*160)}px;--dy:${Math.round(Math.sin(i*1.7)*90-40)}px;--r:${i*40}deg"></i>`).join('');host.prepend(b);setTimeout(()=>b.remove(),1300)}
+const ring=(n,g)=>{const p=Math.min(1,n/g),c=2*Math.PI*16;return `<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="6"/><circle cx="20" cy="20" r="16" fill="none" stroke="#ffd23f" stroke-width="6" stroke-linecap="round" stroke-dasharray="${p*c} ${c}" transform="rotate(-90 20 20)"/></svg>`};
+
+/* ---------- header ---------- */
+function renderHead(){
+ const d=new Date(),h=d.getHours();
+ $('#date').textContent=d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ $('#hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', Bari';
+ const r=[...routine()].sort((a,b)=>mins(a.start)-mins(b.start)),n=nowMin();
+ const cur=r.find(b=>mins(b.start)<=n&&n<mins(b.end)),next=r.find(b=>mins(b.start)>n);
+ const top=openTasks().find(t=>!t.done);
+ let html='<div class="lbl">Right now</div>';
+ if(cur){const s=mins(cur.start),e=mins(cur.end),p=Math.round((n-s)/Math.max(1,e-s)*100);
+  html+=`<h3>${esc(cur.title)}</h3><div class="meta">Until ${esc(cur.end)} · ${e-n} min left</div><div class="bar"><i style="width:${p}%"></i></div>`;
+ }else html+=`<h3>Free time</h3><div class="meta">Nothing scheduled right now.</div><div class="bar"><i style="width:0"></i></div>`;
+ html+=`<div class="meta">${next?`Next: ${esc(next.title)} at ${esc(next.start)}`:'Nothing else planned today.'}</div>`;
+ if(top)html+=`<div class="meta" style="margin-top:6px;color:#13203b">Top task: ${esc(top.text)}</div>`;
+ $('#now').innerHTML=html;
+ const q=queueIds().length,ts=openTasks(),done=ts.filter(t=>t.done).length,st=streak();
+ $('#goCards').textContent=q?`Review ${Math.min(q,SESSION)} cards`:'Cards are all done today';
+ const l=log(),dn=Math.min(SESSION,l.days[today()]||0);
+ $('#stats').innerHTML=`<div class="st">${FLAME}<div>${st}<small>day streak</small></div></div><div class="st">${ring(dn,SESSION)}<div>${dn}/${SESSION}<small>cards today</small></div></div><div class="st"><div>${l.xp||0} XP<small>${l.xpd[today()]||0} today · ${done}/${ts.length} tasks</small></div></div>`;
+}
+function streak(){const l=log().days;let d=today(),n=0;if(!l[d])d=addDays(d,-1);while(l[d]){n++;d=addDays(d,-1)}return n}
+document.addEventListener('click',e=>{const j=e.target.closest('[data-jump]');if(!j)return;setTab(j.dataset.jump);$('#study').scrollIntoView({behavior:'smooth',block:'start'})});
+
+/* ---------- plan ---------- */
+let editing=false;
+function renderPlan(){
+ const r=[...routine()].sort((a,b)=>mins(a.start)-mins(b.start)),n=nowMin(),el=$('#plan');
+ el.className='plan'+(editing?' edit':'');$('#editPlan').textContent=editing?'Done':'Edit routine';
+ if(editing){
+  el.innerHTML=routine().map(b=>`<li data-id="${esc(b.id)}"><div class="erow"><input type="time" data-f="start" value="${esc(b.start)}" aria-label="Start"><input type="time" data-f="end" value="${esc(b.end)}" aria-label="End"><input class="ti" data-f="title" value="${esc(b.title)}" aria-label="What"><select data-f="sub" aria-label="Subject">${subOpts(b.sub,'No subject')}</select><button class="x" data-act="rdel" aria-label="Remove block">✕</button></div></li>`).join('')
+   +`<li><div class="row"><button data-act="radd">Add block</button><button class="ghost" data-act="rreset">Reset to starter routine</button></div></li>`;
+  return}
+ el.innerHTML=r.map(b=>{const on=mins(b.start)<=n&&n<mins(b.end),past=mins(b.end)<=n;
+  return `<li class="${on?'on':past?'past':''}"><span class="t">${esc(b.start)}–${esc(b.end)}</span><span>${b.sub&&subj(b.sub)?`<i class="dot" style="background:${esc(subj(b.sub).color)}"></i>`:''}${esc(b.title)}</span></li>`}).join('')
+  +(D.routine?'':`<li><span></span><span class="note" style="margin:0">A starter routine of short bursts. Edit it to fit your real timetable.</span></li>`);
+}
+function saveRoutine(){
+ const list=[...$('#plan').querySelectorAll('li[data-id]')].map(li=>{const g=f=>li.querySelector(`[data-f=${f}]`).value;return{id:li.dataset.id,start:g('start')||'00:00',end:g('end')||g('start')||'00:00',title:g('title'),sub:g('sub')}});
+ put('routine',{list});
+}
+$('#editPlan').onclick=()=>{if(editing&&D.routine)put('routine',{list:[...routine()].sort((a,b)=>mins(a.start)-mins(b.start))});editing=!editing;renderPlan();renderHead()};
+$('#plan').addEventListener('change',e=>{if(e.target.dataset.f)saveRoutine()});
+$('#plan').addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;
+ if(a==='rdel'){e.target.closest('li').remove();saveRoutine()}
+ if(a==='radd')put('routine',{list:[...routine(),{id:'r'+rid(),start:'18:00',end:'18:10',title:'New block',sub:''}]});
+ if(a==='rreset')del('routine');
+ renderPlan()});
+
+/* ---------- tasks ---------- */
+const allTasks=()=>keys('t_').map(k=>D[k]);
+const openTasks=()=>{const t=today();return allTasks().filter(x=>x.date===t||(!x.done&&x.date<t)||(x.done&&x.doneOn===t)).sort((a,b)=>(a.done-b.done)||((mins(a.time)??9999)-(mins(b.time)??9999)))};
+function renderTasks(){
+ $('#tSub').innerHTML=subOpts('','Any subject');
+ const ts=openTasks(),t=today();
+ $('#tasks').innerHTML=ts.length?ts.map(x=>`<li class="${x.done?'done':''}" data-id="${esc(x.id)}"><input type="checkbox" ${x.done?'checked':''} aria-label="Done"><input class="tx" value="${esc(x.text)}" aria-label="Task">${x.date<t&&!x.done?'<span class="when">from earlier</span>':''}${x.time?`<span class="when">${esc(x.time)}</span>`:''}${tag(x.sub)}<button class="x" data-act="tdel" aria-label="Delete task">✕</button></li>`).join('')
+  :`<li class="note" style="border:0">No tasks yet. Keep them small: "Cards from Pathophysiology L3" beats "Study patho".</li>`;
+}
+$('#taskForm').onsubmit=e=>{e.preventDefault();const text=$('#tText').value.trim();if(!text)return;const id=rid();
+ put('t_'+id,{id,text,sub:$('#tSub').value,time:$('#tTime').value,date:today(),done:false});$('#tText').value='';$('#tTime').value='';renderTasks();renderHead()};
+$('#tasks').addEventListener('change',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const k='t_'+li.dataset.id,o={...D[k]};
+ if(e.target.type==='checkbox'){o.done=e.target.checked;o.doneOn=o.done?today():null;put(k,o);renderTasks();renderHead()}
+ else if(e.target.classList.contains('tx')){const v=e.target.value.trim();if(v&&v!==o.text){o.text=v;put(k,o);renderHead()}}});
+$('#tasks').addEventListener('click',e=>{if(e.target.dataset.act==='tdel'){del('t_'+e.target.closest('li').dataset.id);renderTasks();renderHead()}});
+
+/* ---------- tabs ---------- */
+let tab='cards';
+function setTab(t){tab=t;$('#paneCards').hidden=t!=='cards';$('#paneLessons').hidden=t!=='lessons';$('#tabCards').className=t==='cards'?'sel':'';$('#tabLessons').className=t==='lessons'?'sel':''}
+document.querySelector('.tabs').addEventListener('click',e=>{if(e.target.dataset.tab)setTab(e.target.dataset.tab)});
+
+/* ---------- flashcards ---------- */
+let filt='all',cur=null,shown=false,lastId=null,sess=0;
+const customCards=()=>keys('u_').map(k=>D[k]);
+const cardsAll=()=>[...CARDS,...customCards()].filter(c=>subj(c.sub));
+const allCards=()=>cardsAll().filter(c=>filt==='all'||c.sub===filt);
+const prog=id=>D['p_'+id];
+function queueIds(){
+ const t=today(),l=log(),cs=allCards();
+ const due=cs.filter(c=>prog(c.id)&&prog(c.id).due<=t).sort((a,b)=>prog(a.id).due<prog(b.id).due?-1:1);
+ const left=Math.max(0,NEWMAX+(l.extra[t]||0)-(l.newDays[t]||0));
+ return [...due,...cs.filter(c=>!prog(c.id)).slice(0,left)].map(c=>c.id);
+}
+const cardById=id=>CARDS.find(c=>c.id===id)||D['u_'+id];
+function preview(p,g){p=p||{int:0,ease:2.5,reps:0};
+ if(g===0)return 0;if(g===1)return p.reps?Math.max(1,Math.round(p.int*1.2)):1;
+ if(g===2)return p.reps===0?1:p.reps===1?3:Math.max(p.int+1,Math.round(p.int*p.ease));
+ return p.reps===0?3:Math.max(p.int+2,Math.round(Math.max(p.int,1)*p.ease*1.3))}
+const fmt=n=>n===0?'again today':n===1?'1 day':n<31?n+' days':Math.round(n/30)+' mo';
+function grade(g){
+ const c=cardById(cur);if(!c)return;const t=today(),old=prog(c.id),p={...(old||{int:0,ease:2.5,reps:0})},l=log();
+ p.int=preview(old,g);p.ease=Math.min(3,Math.max(1.3,p.ease+[-.2,-.15,0,.15][g]));p.reps=g?p.reps+1:0;p.due=addDays(t,p.int);p.last=g;
+ if(!old)l.newDays[t]=(l.newDays[t]||0)+1;
+ l.days[t]=(l.days[t]||0)+1;if(g>=2)l.ok[t]=(l.ok[t]||0)+1;
+ const s=l.subs[c.sub]||{n:0,ok:0};s.n++;if(g>=2)s.ok++;l.subs[c.sub]=s;
+ const cut=addDays(t,-90);for(const o of [l.days,l.ok,l.newDays,l.extra,l.xpd])for(const k in o)if(k<cut)delete o[k];
+ const gain=g>=2?10:2;l.xp=(l.xp||0)+gain;l.xpd[t]=(l.xpd[t]||0)+gain;
+ put('p_'+c.id,p);put('log',l);toast('+'+gain+' XP');lastId=c.id;cur=null;sess++;renderStudy();renderHead();renderProgress();if(sess===SESSION)burst($('#flash'));
+}
+function renderFilter(){$('#filter').innerHTML=[{id:'all',name:'All subjects'},...subjects()].map(s=>`<button data-f="${esc(s.id)}" class="${filt===s.id?'sel':''}">${esc(s.name)}</button>`).join('')}
+function renderStudy(){
+ renderFilter();
+ const q=queueIds(),el=$('#flash');
+ if(sess>=SESSION){el.innerHTML=`<div class="party">${FLAME}<div class="big" style="font-weight:900">Session complete!</div><p style="margin:4px 0 0">${SESSION} cards, ${streak()}-day streak.</p></div><p style="margin:0;text-align:center">Stopping here is fine: short and often is the whole idea. ${q.length?q.length+' more are waiting if you\'re still bored.':''}</p>${q.length?'<div class="row" style="margin-top:auto"><button class="pri" data-act="again">Do 10 more</button></div>':''}`;return}
+ if(!cur||!q.includes(cur)){cur=q.find(id=>id!==lastId)||q[0]||null;shown=false}
+ if(!cur){const t=today(),tm=allCards().filter(c=>prog(c.id)&&prog(c.id).due===addDays(t,1)).length,unseen=allCards().filter(c=>!prog(c.id)).length;
+  el.innerHTML=`<div class="q">All caught up for now.</div><p style="margin:0">${tm} card${tm===1?'':'s'} come back tomorrow. ${unseen?`${unseen} new card${unseen===1?'':'s'} not seen yet.`:'Make cards from one of your lectures below to keep going.'}</p>${unseen?'<div class="row" style="margin-top:auto"><button class="pri" data-act="more">Learn 5 new cards</button></div>':''}`;return}
+ const c=cardById(cur),p=prog(cur),isC=!!D['u_'+cur],total=Math.min(SESSION,sess+q.length);
+ el.innerHTML=`<div class="pips">${Array.from({length:total},(_,i)=>`<i class="${i<sess?'d':''}"></i>`).join('')}</div>
+  <div class="row">${tag(c.sub)}<span class="note" style="margin:0">${p?'Review':'New card'}</span>${isC?'<button class="x" data-act="cdel" style="margin-left:auto;font-size:14px">Delete card</button>':''}</div>
+  <div class="q">${esc(c.q)}</div>
+  ${shown?`<div class="a">${esc(c.a)}</div><p class="note" style="margin:0">How well did you know it?</p><div class="grades">${['Forgot','Hard','Good','Easy'].map((n,g)=>`<button class="g${g}" data-g="${g}">${n}<small>${fmt(preview(p,g))}</small></button>`).join('')}</div>`
+  :`<p class="note" style="margin:0">Say your answer out loud first, then check.</p><div class="row" style="margin-top:auto"><button class="hot" data-act="show">Show answer</button></div>`}`;
+}
+$('#flash').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.g)return grade(+b.dataset.g);
+ const a=b.dataset.act;
+ if(a==='show'){shown=true;renderStudy();$('#flash [data-g="2"]')?.focus()}
+ if(a==='again'){sess=0;renderStudy()}
+ if(a==='more'){const l=log(),t=today();l.extra[t]=(l.extra[t]||0)+5;put('log',l);renderStudy();renderHead()}
+ if(a==='cdel'){del('u_'+cur);del('p_'+cur);cur=null;renderStudy();renderHead();renderProgress()}});
+$('#filter').addEventListener('click',e=>{const f=e.target.dataset.f;if(f){filt=f;cur=null;renderStudy()}});
+document.addEventListener('keydown',e=>{if(tab!=='cards'||e.target.closest('input,textarea,select,summary'))return;if(!cur||sess>=SESSION)return;
+ if(!shown&&(e.key===' '||e.key==='Enter')&&!e.target.closest('button:not([data-act=show])')){e.preventDefault();shown=true;renderStudy()}
+ else if(shown&&e.key.length===1&&'1234'.includes(e.key))grade(+e.key-1)});
+$('#cSave').onclick=()=>{const q=$('#cQ').value.trim(),a=$('#cA').value.trim();if(!q||!a)return;const id='c'+rid();
+ put('u_'+id,{id,sub:$('#cSub').value,q,a});$('#cQ').value='';$('#cA').value='';renderStudy();renderHead();renderProgress()};
+
+/* ---------- lessons ---------- */
+let openL=null,lstep=0,answers={};
+const customLessons=()=>keys('l_').map(k=>D[k]);
+const allLessons=()=>[...LESSONS,...customLessons()];
+const lessonDone=()=>D.lessons?.done||{};
+function showStep(L){
+ const n=lstep+1,fig=$('#lessonArea figure');
+ if(L.svg){fig.querySelectorAll('[data-k]').forEach(el=>{const[a,b]=el.dataset.k.split('-').map(Number);const on=n>=a&&(isNaN(b)||n<=b);el.style.opacity=on?(n===a?1:.8):0;el.classList.toggle('now',n===a)})}
+ else fig.querySelectorAll('.flow span').forEach((s,i)=>{s.className=i===lstep?'now':i>lstep?'off':''});
+}
+function renderLessons(){
+ const done=lessonDone(),el=$('#lessonArea');
+ if(openL){const L=allLessons().find(x=>x.id===openL);if(!L){openL=null;return renderLessons()}
+  const last=lstep>=L.steps.length-1;
+  const fig=L.svg||`<div class="flow">${(L.flow||L.steps.map((s,i)=>'Step '+(i+1))).map((f,i)=>(i?'<i>→</i>':'')+`<span>${esc(f)}</span>`).join('')}</div>`;
+  el.innerHTML=`<div class="lview"><div class="row">${tag(L.sub)||'<span class="tag">Study skills</span>'}<span class="note" style="margin:0">About ${esc(L.min||5)} min</span></div><h3>${esc(L.title)}</h3>
+   <figure>${fig}</figure>
+   <div class="sdots">${L.steps.map((_,i)=>`<i class="${i<=lstep?'d':''}"></i>`).join('')}</div>
+   <p class="steptx" aria-live="polite">${esc(L.steps[lstep])}</p>
+   <div class="row"><button class="ghost" data-act="prev" ${lstep?'':'disabled'}>Back</button>${last?'':'<button class="hot" data-act="next">Next</button>'}<button class="x" data-act="lback" style="margin-left:auto">All lessons</button></div>
+   ${last?`<h3 style="font-size:19px;margin-top:20px">Check yourself</h3>${L.checks.map((c,i)=>{const pick=answers[i];return `<p style="font-weight:800;margin:12px 0 4px">${i+1}. ${esc(c.q)}</p>${c.o.map((o,j)=>`<button class="opt ${pick!=null?(j===c.a?'right':j===pick?'wrong':''):''}" data-q="${i}" data-o="${j}" ${pick!=null?'disabled':''}>${esc(o)}</button>`).join('')}${pick!=null?`<p class="why">${pick===c.a?'Right. ':'Not quite. '}${esc(c.w)}</p>`:''}`}).join('')}
+   ${L.id.startsWith('g')?'<button class="x" data-act="ldel">Delete this lesson</button>':''}`:''}</div>`;
+  $('#pathSub').hidden=true;showStep(L);return}
+ renderPath();return;
+ el.innerHTML=`<ul class="lessons">${allLessons().map(L=>{const d=done[L.id];return `<li><button data-l="${esc(L.id)}"><span>${tag(L.sub)||'<span class="tag">Study skills</span>'}</span>${d?`<span class="sc">${esc(d.score)}/${esc(d.total)}</span>`:'<span></span>'}<b>${esc(L.title)}</b><span class="m">${esc(L.min||5)} min${d?' · done':''}</span></button></li>`}).join('')}</ul>`;
+}
+$('#lessonArea').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.l){openL=b.dataset.l;lstep=0;answers={};renderLessons();return}
+ const L=allLessons().find(x=>x.id===openL);
+ if(b.dataset.act==='next'){lstep=Math.min(L.steps.length-1,lstep+1);renderLessons()}
+ if(b.dataset.act==='prev'){lstep=Math.max(0,lstep-1);renderLessons()}
+ if(b.dataset.q!=null){if(answers[b.dataset.q]!=null)return;answers[b.dataset.q]=+b.dataset.o;const right=L.checks[b.dataset.q].a===+b.dataset.o;if(right)addXP(5);
+  if(Object.keys(answers).length===L.checks.length){const d={...lessonDone()};const score=L.checks.filter((c,i)=>answers[i]===c.a).length;const first=!d[L.id];d[L.id]={date:today(),score,total:L.checks.length,sub:L.sub};put('lessons',{done:d});if(first)setTimeout(()=>{addXP(20);toast('Lesson complete! +20 XP')},700);renderProgress();renderHead();setTimeout(()=>burst($('#lessonArea')),50)}
+  renderLessons();return}
+ if(b.dataset.act==='lback'){openL=null;renderLessons()}
+ if(b.dataset.act==='ldel'){del('l_'+openL);openL=null;renderLessons();renderProgress()}});
+
+/* ---------- lesson path ---------- */
+let pathSub='mcb',making=null;
+const SKIP=/^(QBD|Practical|Discussion|Plenary|Individual Task|Laboratory)/;
+function lecturesOf(sub){return NOTES?NOTES.map((n,i)=>({...n,i})).filter(n=>n.sub===sub&&!SKIP.test(n.title)):[]}
+function renderPath(){
+ const subs=subjects().filter(s=>DEF_SUBJ.some(d=>d.id===s.id)||lecturesOf(s.id).length);
+ if(!subs.some(s=>s.id===pathSub))pathSub=subs[0]?.id;
+ $('#pathSub').hidden=false;
+ $('#pathSub').innerHTML=[...subs.map(s=>`<button data-ps="${esc(s.id)}" class="${pathSub===s.id?'sel':''}">${esc(s.name)}</button>`),`<button data-ps="skills" class="${pathSub==='skills'?'sel':''}">Study skills</button>`].join('');
+ const done=lessonDone(),ls=allLessons();
+ let items;
+ if(pathSub==='skills')items=ls.filter(L=>!L.sub).map(L=>({title:L.title,L}));
+ else{const lecs=lecturesOf(pathSub);items=lecs.map(n=>({title:n.title,i:n.i,L:ls.find(L=>L.lec===n.title&&L.sub===pathSub)}));
+  for(const L of ls.filter(L=>L.sub===pathSub&&!lecs.some(n=>n.title===L.lec)))items.push({title:L.title,L});}
+ const el=$('#lessonArea');
+ if(!items.length){el.innerHTML=`<p class="note">No lessons for this subject yet.</p>`;return}
+ const first=items.findIndex(x=>!(x.L&&done[x.L.id]));
+ el.innerHTML=`<p class="note" style="margin:0 0 8px">One stop per lecture. Yellow ones are done, purple ones are ready, grey ones get built from your notes when you tap them.</p><div class="path">`+items.map((x,k)=>{const d=x.L&&done[x.L.id],st=d?'done':x.L?'ready':'make',off=Math.round(Math.sin(k*1.1)*60)+60;
+  const sub=x.L?`${esc(x.L.min||5)} min${d?` · ${esc(d.score)}/${esc(d.total)} right`:''}`:making===x.i?'Building your lesson…':sample?'Tap to build from your notes':'Ask Claude to add this lesson';
+  return `<div class="node" style="margin-left:${off}px"><button class="ball ${st}" data-node="${k}" aria-label="${esc(x.title)}" ${!x.L&&(!sample||making!=null)?'disabled':''}>${d?'✓':k===first?'★':k+1}</button><div><b>${esc(x.L?x.L.title:x.title)}</b><span>${x.L&&x.L.title!==x.title?esc(x.title)+' · ':''}${sub}</span></div></div>`}).join('')+'</div>';
+ el.onclick=async e=>{const b=e.target.closest('[data-node]');if(!b)return;const x=items[+b.dataset.node];
+  if(x.L){openL=x.L.id;lstep=0;answers={};renderLessons();return}
+  if(!sample||making!=null)return;making=x.i;renderPath();const id=await makeLesson(x.i,'');making=null;if(id){openL=id;lstep=0;answers={}}renderLessons()};
+}
+$('#pathSub').addEventListener('click',e=>{const s=e.target.dataset.ps;if(s){pathSub=s;openL=null;renderLessons()}});
+document.addEventListener('keydown',e=>{if(tab!=='lessons'||!openL||e.target.closest('input,textarea,select'))return;const L=allLessons().find(x=>x.id===openL);if(!L)return;
+ if(e.key==='ArrowRight'&&lstep<L.steps.length-1){lstep++;renderLessons()}else if(e.key==='ArrowLeft'&&lstep>0){lstep--;renderLessons()}});
+
+/* ---------- progress ---------- */
+function renderProgress(){
+ const l=log(),t=today(),st=streak();
+ $('#pStreak').innerHTML=`${st} <small>day${st===1?'':'s'} in a row</small>`;
+ let wk=0,wok=0;for(let i=0;i<7;i++){const d=addDays(t,-i);wk+=l.days[d]||0;wok+=l.ok[d]||0}
+ $('#pWeek').textContent=`${l.xp||0} XP in total. `+(wk?`${wk} card${wk===1?'':'s'} reviewed in the last 7 days, ${Math.round(wok/wk*100)}% recalled.`:'Review a few cards to start your streak.');
+ const ds=Array.from({length:14},(_,i)=>addDays(t,i-13)),mx=Math.max(5,...ds.map(d=>l.days[d]||0));
+ $('#pDays').innerHTML=ds.map(d=>{const n=l.days[d]||0,[y,m,dd]=d.split('-').map(Number);const wd=new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'narrow'});return `<div class="${d===t?'t':''}" title="${d}: ${n} cards"><i style="height:${n/mx*100}%"></i><span>${wd}</span></div>`}).join('');
+ const done=lessonDone(),cs=cardsAll(),ls=allLessons();
+ $('#pSubs').innerHTML=subjects().map(s=>{const sc=cs.filter(c=>c.sub===s.id),known=sc.filter(c=>{const p=prog(c.id);return p&&p.reps>0}).length,r=l.subs[s.id],sl=ls.filter(L=>L.sub===s.id),sd=sl.filter(L=>done[L.id]);
+  const pct=sc.length?Math.round(known/sc.length*100):0;
+  return `<tr><td><i class="dot" style="background:${esc(s.color)}"></i>${esc(s.name)}</td><td><div class="row" style="flex-wrap:nowrap"><div class="mini" style="flex:1"><i style="width:${pct}%"></i></div><span style="font-size:13px;white-space:nowrap">${known}/${sc.length}</span></div></td><td>${r&&r.n?Math.round(r.ok/r.n*100)+'%':'–'}</td><td>${sd.length}/${sl.length}</td></tr>`}).join('');
+}
+
+/* ---------- subjects ---------- */
+function renderSubs(){
+ $('#subs').innerHTML=subjects().map(s=>`<div class="erow" data-id="${esc(s.id)}"><input value="${esc(s.name)}" aria-label="Subject name"><div class="sw">${COLORS.map(c=>`<button style="background:${c}" class="${c===s.color?'sel':''}" data-c="${c}" aria-label="Colour"></button>`).join('')}</div><button class="x" data-act="sdel" aria-label="Remove subject">✕</button></div>`).join('');
+ $('#cSub').innerHTML=subOpts(filt!=='all'?filt:'');
+}
+const saveSubs=list=>{put('subjects',{list});renderAll()};
+$('#subs').addEventListener('change',e=>{const r=e.target.closest('[data-id]');if(!r)return;saveSubs(subjects().map(s=>s.id===r.dataset.id?{...s,name:e.target.value.trim()||s.name}:s))});
+$('#subs').addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(!r)return;
+ if(e.target.dataset.c)saveSubs(subjects().map(s=>s.id===r.dataset.id?{...s,color:e.target.dataset.c}:s));
+ if(e.target.dataset.act==='sdel'&&subjects().length>1)saveSubs(subjects().filter(s=>s.id!==r.dataset.id))});
+$('#addSub').onclick=()=>{const l=subjects();saveSubs([...l,{id:'s'+rid(),name:'New subject',color:COLORS[l.length%COLORS.length]}]);const ins=$('#subs').querySelectorAll('input');ins[ins.length-1]?.select()};
+
+function renderAll(){renderHead();renderPlan();renderTasks();renderStudy();renderLessons();renderProgress();renderSubs();renderLecs()}
+
+/* ---------- lecture notes + Claude ---------- */
+let NOTES=null,sample=null;
+function renderLecs(){
+ const o=NOTES?subjects().map(s=>{const ls=NOTES.map((n,i)=>[n,i]).filter(([n])=>n.sub===s.id);return ls.length?`<optgroup label="${esc(s.name)}">${ls.map(([n,i])=>`<option value="${i}">${esc(n.title)}</option>`).join('')}</optgroup>`:''}).join(''):'<option value="">Loading your lectures…</option>';
+ for(const id of ['#nLec','#lLec']){const v=$(id).value;$(id).innerHTML=o;if(v)$(id).value=v}
+ const ok=!!(NOTES&&sample);$('#nGo').disabled=!ok;$('#lGo').disabled=!ok;
+ if(NOTES&&!sample){$('#nOut').innerHTML='<div>Ask Claude to make cards from this lecture, and they will show up here.</div>'}
+}
+if(Array.isArray(window.__CARDS))for(const c of window.__CARDS)if(c&&c.id&&c.q&&c.a&&!CARDS.some(x=>x.id===c.id))CARDS.push({id:c.id,sub:c.sub,q:c.q,a:c.a});
+const errMsg=e=>e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':e&&e.code==='not_granted'?'Claude isn\'t available on this page right now.':'That didn\'t work this time. Try again or pick another lecture.';
+$('#nGo').onclick=async()=>{const i=$('#nLec').value;if(i===''||!sample||!NOTES)return;const L=NOTES[i],out=$('#nOut'),b=$('#nGo');
+ b.disabled=true;out.innerHTML='<div>Reading the lecture and writing cards…</div>';
+ const seen=customCards().filter(c=>c.lec===L.title).map(c=>c.q).slice(-20);
+ try{const r=await sample.json(`You make flashcards for a first-year medical student in Indonesia, from their own lecture summary.\nLecture: ${L.title}\nNotes:\n"""${L.text.slice(0,18000)}"""\n${seen.length?`They already have these questions, so cover different points:\n${seen.join('\n')}\n`:''}Write 5 cards from the most important, exam-relevant points in these notes. Prefer "Why…" or "How…" questions that link a mechanism to its consequence; include a formula or classification only if the notes stress it. Answers: 1–3 plain sentences, faithful to the notes and correct by standard textbooks, no markdown. Return only JSON: [{"q":"...","a":"..."}]`,{modelTier:'default'});
+  const list=(Array.isArray(r)?r:r?.cards||[]).filter(c=>c&&typeof c.q==='string'&&typeof c.a==='string').slice(0,8);
+  if(!list.length)throw 0;
+  for(const c of list){const id='c'+rid();put('u_'+id,{id,sub:L.sub,q:c.q,a:c.a,lec:L.title})}
+  out.innerHTML=`<div>Added ${list.length} cards from ${esc(L.title)}. They'll show up as new cards in your next sessions.</div>`+list.map(c=>`<div><b>${esc(c.q)}</b><br>${esc(c.a)}</div>`).join('');
+  renderStudy();renderHead();renderProgress();
+ }catch(e){out.innerHTML=`<div>${errMsg(e)}</div>`}
+ b.disabled=false};
+async function makeLesson(i,focus){const L=NOTES[i];
+ try{const r=await sample.json(`Make a 5-minute visual mini-lesson for a first-year medical student who learns best from visuals, from their own lecture summary.\nLecture: ${L.title}\n${focus?`Focus on: ${focus}\n`:''}Notes:\n"""${L.text.slice(0,18000)}"""\nPick ONE core mechanism or process from the notes${focus?' (the focus above)':''} and explain the WHY in 4 or 5 short steps (1–3 plain sentences each, no markdown), building from cause to consequence. For the diagram, give "flow": one short label (2–5 words) per step, in the same order, which will be drawn as boxes joined by arrows and lit up one at a time. Then 2 multiple-choice check questions that test understanding, each with 3 options, the index of the right one, and a one-sentence explanation. Stay faithful to the notes and standard textbooks. Return only JSON: {"title":"...","flow":["..."],"steps":["..."],"checks":[{"q":"...","o":["...","...","..."],"a":0,"w":"..."}]}`,{modelTier:'default'});
+  const ok=r&&typeof r.title==='string'&&Array.isArray(r.steps)&&r.steps.length&&Array.isArray(r.checks)&&r.checks.length&&r.checks.every(c=>Array.isArray(c.o)&&Number.isInteger(c.a)&&c.a>=0&&c.a<c.o.length);
+  if(!ok)throw 0;
+  const steps=r.steps.map(String).slice(0,6),flow=(Array.isArray(r.flow)?r.flow.map(String):[]).slice(0,steps.length);
+  while(flow.length<steps.length)flow.push('Step '+(flow.length+1));
+  const id='g'+rid();put('l_'+id,{id,sub:L.sub,min:5,lec:focus?L.title+' · '+focus:L.title,title:String(r.title),flow,steps,checks:r.checks.slice(0,3).map(c=>({q:String(c.q),o:c.o.map(String),a:c.a,w:String(c.w||'')}))});
+  renderProgress();return id;
+ }catch(e){toast(errMsg(e));return null}}
+$('#lGo').onclick=async()=>{const i=$('#lLec').value;if(i===''||!sample||!NOTES)return;const b=$('#lGo'),focus=$('#lFocus').value.trim();
+ b.disabled=true;$('#lMsg').textContent='Reading the lecture and building your lesson…';
+ const id=await makeLesson(i,focus);b.disabled=false;
+ if(id){$('#lFocus').value='';$('#lMsg').textContent='Done. It\'s open above.';openL=id;lstep=0;answers={};renderLessons();$('#lessonArea').scrollIntoView({behavior:'smooth',block:'start'})}else $('#lMsg').textContent='That didn\'t work this time. Try again.'};
+
+setTab('cards');renderAll();
+setInterval(()=>{renderHead();if(!editing)renderPlan()},30000);
+
+/* ---------- connect ---------- */
+(async()=>{
+ const C=window.claude;if(!C||!C.use){setSync('Saved on this device only');return}
+ C.use('sample').then(s=>{sample=s;renderLecs();renderLessons()}).catch(()=>{});
+ let db=null,id=null;
+ try{db=await C.use('db');const u=await C.use('user');id=u?await u.id():null}catch(e){}
+ if(!db||!id){setSync('Saved on this device only');return}
+ setSync('Syncing…');
+ const timer=setTimeout(()=>setSync('Can\'t reach your saved data yet. Changes are kept on this device for now.'),10000);
+ try{
+  const c=db.collection('data/users/'+id);const snap=await c.get();clearTimeout(timer);
+  const remote={};for(const d of snap.docs)remote[d.id]=JSON.parse(JSON.stringify(d.data()));
+  const local=D;col=c;
+  if(!snap.docs.length&&!snap.metadata.fromCache)for(const k in local)pend.add(k);
+  D=remote;
+  for(const k of pend){if(k in local){D[k]=local[k];queue(k,()=>c.doc(k).set(local[k]))}else{delete D[k];queue(k,()=>c.doc(k).delete())}}
+  pend.clear();ready=true;saveLocal();renderAll();setSync('Saved to your account, so it opens the same on any device.');
+ }catch(e){clearTimeout(timer);setSync('Saved on this device only')}
+})();
+}
+</script>
+</body>
+</html>
