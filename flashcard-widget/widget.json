@@ -1,15 +1,15 @@
 {
- "skill": "0c962cd2.94f7676f",
+ "skill": "0c962cd2.a8c9efc1",
  "harness": "1.1",
  "name": "Study Flashcards",
- "prompt": "Make iPhone widget: a flashcard from my study day cards, coloured by subject (MCB, Patho, Research and so on). Tap it to see the answer. Make it better: cards I know come back for review on the schedule of my study dashboard. Questions with multiple options, then an explanation of the concept. At the end of a day with a lecture or discussion, the questions are about that.",
+ "prompt": "Make iPhone widget: a flashcard from my study day cards, coloured by subject (MCB, Patho, Research and so on). Tap it to see the answer. Make it better: cards I know come back for review on the schedule of my study dashboard. Questions with multiple options, then an explanation of the concept. At the end of a day with a lecture or discussion, the questions are about that. A better, plain and distinctive design, not a generic AI look.",
  "look": {
   "level": 3,
-  "style": "Subject divider",
-  "idea": "One question now, pick the right option",
-  "hero": "The question, bold, on the subject's color",
+  "style": "Answer sheet",
+  "idea": "One question now, fill the right bubble",
+  "hero": "The question, bold ink on plain paper",
   "archetype": "headline",
-  "palette": "deep subject color with white ink, pale tint of it for the answer",
+  "palette": "white paper, dark ink, one print color for each subject",
   "type": "default, question bold"
  },
  "hosts": [

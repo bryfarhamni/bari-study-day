@@ -4,28 +4,26 @@ const SOURCE = "https://raw.githubusercontent.com/bryfarhamni/bari-study-day/mai
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const LEFT = { maxWidth: "infinity", frameAlign: "leading" }, WIDE = { maxWidth: "infinity" };
 const P = (light, dark) => ({ light, dark });
-// q: the question side, a: the answer side, ink: the ink of the answer side
+// The look: an exam answer sheet. Plain paper, ink, and bubbles printed in the subject's color
+const PAPER = P("#FFFFFF", "#131519"), INK = P("#16181D", "#F2F3F5"), GRAY = P("#5B6170", "#A7ADBA"), RULE = P("#DFE2E8", "#343841"), GOOD = P("#11734B", "#4CCB93"), BAD = P("#C22B3F", "#FF8595");
 const LOOKS = {
-  mcb: { name: "MCB", icon: "dna", q: P("#6438D6", "#3B2191"), a: P("#E9E1FF", "#1C1433"), ink: P("#2A1266", "#E4DBFF") },
-  path: { name: "Patho", icon: "heartbeat", q: P("#C42847", "#7A1530"), a: P("#FFE1E7", "#2E1018"), ink: P("#5C0A1E", "#FFDCE3") },
-  rsch: { name: "Research", icon: "magnifying-glass", q: P("#1D5FD6", "#123C8A"), a: P("#DDE9FF", "#0F1B33"), ink: P("#0C2C66", "#D9E6FF") },
-  disa: { name: "Disaster", icon: "first-aid", q: P("#B85300", "#733400"), a: P("#FFE7CC", "#2B1806"), ink: P("#5A2800", "#FFE4C7") },
-  eco: { name: "Ecology", icon: "leaf", q: P("#0B7A55", "#074A34"), a: P("#D6F4E7", "#0A231A"), ink: P("#053D2A", "#D2F2E4") },
-  sport: { name: "Sports", icon: "person-simple-run", q: P("#0B7488", "#07485A"), a: P("#D5F2F7", "#0A2229"), ink: P("#053A45", "#D0F0F6") },
+  mcb: { name: "MCB", hue: P("#6438D6", "#B5A0FF") },
+  path: { name: "Patho", hue: P("#C42847", "#FF8FA3") },
+  rsch: { name: "Research", hue: P("#1D5FD6", "#86B2FF") },
+  disa: { name: "Disaster", hue: P("#B04E00", "#FFAA5C") },
+  eco: { name: "Ecology", hue: P("#0B7A55", "#5FD3A6") },
+  sport: { name: "Sports", hue: P("#0B7488", "#62CBDF") },
 };
-const lookOf = sub => LOOKS[sub] ?? { ...LOOKS.mcb, name: String(sub ?? "Cards"), icon: "book-open" };
+const lookOf = sub => LOOKS[sub] ?? { ...LOOKS.mcb, name: String(sub ?? "Cards") };
 
-const kit = (ground, ink) => {
-  const gray = { color: ink, opacity: 0.8 };
-  const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: ink, lineLimit: 1, ...o });
-  const pill = (label, color, o) => t(label, 15, "semibold", { color, clip: "capsule", ...o });
-  return { ink, gray, ground, t,
-    second: (s, font = 15, o = {}) => t(s, font, "regular", { color: gray, ...o }),
-    main: (label, action, o) => Button({ action }, pill(label, ground, { height: 36, padding: { horizontal: 16 }, background: ink, ...o })),
-    quiet: (label, action, o) => Button({ action }, pill(label, ink, { height: 36, padding: { horizontal: 14 }, border: { color: { color: ink, opacity: 0.35 }, width: 1 }, ...o })),
-    round: (icon, label, action, o = {}) => Button({ action, hidden: o.hidden }, Icon(icon, { label, font: 17, color: ink, width: 36, height: 36, ...o, hidden: undefined })),
-    root: { containerBackground: { linear: [ground, ground] }, tint: ink, color: ink, lineGap: 3, padding: 4, ...FULL } };
-};
+const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const second = (s, font = 15, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
+const face = (label, color, o) => t(label, 15, "semibold", { color, height: 36, padding: { horizontal: 16 }, cornerRadius: 10, ...o });
+const quiet = (label, action, o) => Button({ action }, face(label, INK, { padding: { horizontal: 10 }, ...o }));
+const round = (icon, label, action, o = {}) => Button({ action, hidden: o.hidden }, Icon(icon, { label, font: 17, color: GRAY, width: 36, height: 36, ...o, hidden: undefined }));
+const bubble = (letter, hue, size) => t(letter, 13, "semibold", { color: hue, width: size, height: size, border: { color: hue, width: 1.5 }, clip: "circle" });
+const mark = (right, size) => Icon(right ? "check" : "x", { font: Math.round(size * 0.6), weight: "bold", style: "bold", color: PAPER, width: size, height: size, background: right ? GOOD : BAD, clip: "circle" });
+const ROOT = hue => ({ containerBackground: { linear: [PAPER, PAPER] }, tint: hue, color: INK, lineGap: 3, padding: 4, ...FULL });
 
 // Lines that a text takes
 const wrap = (text, font, width) => {
@@ -172,27 +170,26 @@ widget = {
   leftOut: { small: ["refresh", "focus", "guessed"], medium: ["refresh", "focus", "options"], large: ["turnPart", "options", "focus"], extraLarge: ["turnPart", "options"] },
 
   render(ctx) {
-    const s = ctx.state, f = ctx.family, small = f === "small", compact = small || f === "medium";
-    const deck = deckOf(ctx), card = deck[0], look = lookOf(card?.sub ?? s.focus ?? "eco"), flipped = !!card && s.pick?.id === card.id;
-    const k = flipped ? kit(look.a, look.ink) : kit(look.q, "#FFFFFF"), { t, second, main, quiet, round, ink, gray, ground, root } = k;
+    const s = ctx.state, f = ctx.family, small = f === "small", compact = small || f === "medium", wide = f === "extraWide";
+    const deck = deckOf(ctx), card = deck[0], look = lookOf(card?.sub ?? s.focus ?? "eco"), hue = look.hue, root = ROOT(hue), flipped = !!card && s.pick?.id === card.id;
+    const main = (label, action, o) => Button({ action }, face(label, PAPER, { background: hue, ...o }));
     const low = (...kids) => HStack({ spacing: 8, margin: { horizontal: -4, bottom: -4 }, ...WIDE }, kids);
-    const col = { ...root, align: "leading", spacing: 0 }, gap = h => Spacer({ minLength: h, maxHeight: h });
+    const col = { ...root, align: "leading", spacing: 0 }, gap = h => Spacer({ minLength: h, maxHeight: h }), rule = () => Rectangle({ fill: RULE, height: 1, ...WIDE });
 
-    if (!s.cards) return VStack({ ...col, spacing: compact ? 4 : 12 }, Icon("book-open", { font: compact ? 24 : 48, style: "duotone", color: ink }),
-      t("Study cards", small ? 17 : compact ? 20 : 28, "bold", LEFT), second("Loads when online", small ? 13 : 15, LEFT), Spacer({ minLength: 0 }), low(main("Load cards", "refresh", WIDE)));
+    if (!s.cards) return VStack({ ...col, spacing: 4 }, t("Study cards", small ? 17 : compact ? 20 : 28, "bold", LEFT), second("Loads when online", small ? 13 : 15, LEFT), Spacer({ minLength: 0 }), low(main("Load cards", "refresh", WIDE)));
 
-    // A tile for each subject: one dot for each card, filled when learned. A tap studies that subject alone, a second tap all
+    // Each subject with one bubble for each card, filled when learned. A tap studies that subject alone, a second tap all
     const all = progressOf(s), subs = [...new Set(cardsOf(s).map(c => c.sub))].slice(0, 6);
     const tile = sub => {
-      const ids = cardsOf(s).filter(c => c.sub === sub).map(c => c.id), done = ids.filter(id => all[id]?.reps > 0).length, on = s.focus === sub, tone = on ? ground : ink, name = lookOf(sub).name;
-      return Button({ action: "focus", args: { sub }, ...WIDE }, VStack({ align: "leading", spacing: 3, height: 36, padding: { horizontal: 8 }, ...LEFT, background: on ? ink : flipped ? { color: ink, opacity: 0.12 } : { color: "#000000", opacity: 0.22 }, cornerRadius: 10 },
-        t(name, 13, "semibold", { color: tone, ...LEFT }),
-        Dots({ data: ids.map((_, i) => (i < done ? 1 : 0)), columns: ids.length, color: tone, empty: { color: tone, opacity: 0.28 }, width: Math.min(ids.length * 11, 80), height: 9, label: done + " of " + ids.length + " learned in " + name + (on ? ", chosen" : "") })));
+      const ids = cardsOf(s).filter(c => c.sub === sub).map(c => c.id), done = ids.filter(id => all[id]?.reps > 0).length, on = s.focus === sub, its = lookOf(sub), tone = on ? PAPER : its.hue;
+      return Button({ action: "focus", args: { sub }, ...WIDE }, VStack({ align: "leading", spacing: 4, height: 36, padding: { horizontal: on ? 8 : 0 }, ...LEFT, ...(on ? { background: its.hue, cornerRadius: 8 } : {}) },
+        t(its.name, 13, "semibold", { color: on ? PAPER : INK, ...LEFT }),
+        Dots({ data: ids.map((_, i) => (i < done ? 1 : 0)), columns: ids.length, color: tone, empty: { color: tone, opacity: 0.25 }, width: Math.min(ids.length * 11, 80), height: 9, label: done + " of " + ids.length + " learned in " + its.name + (on ? ", chosen" : "") })));
     };
-    const grid = VStack({ spacing: 8, margin: { horizontal: -4 }, ...WIDE }, [0, 3].map(i => HStack({ spacing: 8, ...WIDE }, subs.slice(i, i + 3).map(tile))));
+    const grid = VStack({ spacing: 8, ...WIDE }, [0, 3].map(i => HStack({ spacing: 12, ...WIDE }, subs.slice(i, i + 3).map(tile))));
 
     const undo = round("arrow-bend-up-left", "Undo this answer", "undo", { frameAlign: small ? "trailing" : compact ? "center" : "leading" });
-    const refresh = round("arrow-clockwise", "Reload cards from the repo", "refresh", { color: gray, frameAlign: "trailing" });
+    const refresh = round("arrow-clockwise", "Reload cards from the repo", "refresh", { frameAlign: "trailing" });
     const days = streakOf(ctx), run = days > 1 ? " · " + days + " day streak" : "";
 
     if (!card) {
@@ -202,42 +199,43 @@ widget = {
       const more = s.focus && deckOf(ctx, null).length ? main(small ? "All" : "All subjects", "focus", { ...WIDE, padding: { horizontal: 6 } }) : main(small ? "More" : count(moreOf(ctx).length, "more card", "more cards"), "moreCards", { ...WIDE, padding: { horizontal: 6 } });
       const buttons = low(more);
       if (compact) return VStack({ ...col, spacing: small ? 5 : 6 }, body, Spacer({ minLength: 0 }), buttons);
-      const badge = HStack({ ...WIDE }, Icon("seal-check", { font: 48, style: "duotone", color: ink }), Spacer(), refresh);
-      if (f === "extraWide") return HStack({ ...root, spacing: 32 }, VStack({ align: "leading", spacing: 8, ...FULL }, badge, body, Spacer(), buttons), VStack({ ...FULL }, grid));
-      return VStack({ ...col, spacing: 8 }, badge, body, Spacer(), grid, Spacer(), buttons);
+      const top = HStack({ ...WIDE }, t("Study cards", 15, "semibold", LEFT), refresh);
+      if (wide) return HStack({ ...root, spacing: 32 }, VStack({ align: "leading", spacing: 8, ...FULL }, top, body, Spacer(), buttons), VStack({ ...FULL }, grid));
+      return VStack({ ...col, spacing: 8 }, top, body, Spacer(), rule(), gap(4), grid, Spacer(), buttons);
     }
 
     const swap = { id: card.id + flipped + s.part, transition: "opacity" }, right = flipped && s.pick.i === 0, asks = !card.options;
-    const options = optionsOf(card, todayOf(ctx), small ? 3 : 4), option = (o, height) => Button({ action: "choose", args: { i: o.i }, ...WIDE },
-      t(o.text, 13, "semibold", { lineLimit: 2, lineGap: 0, height, padding: { horizontal: small ? 8 : 10 }, ...LEFT, background: { color: "#000000", opacity: 0.24 }, cornerRadius: 12 }));
-    const pairs = height => VStack({ spacing: 8, margin: { horizontal: -4 }, ...WIDE }, [0, 2].map(i => options[i] ? HStack({ spacing: 8, ...WIDE }, options.slice(i, i + 2).map(o => option(o, height))) : null));
-    const verdict = asks ? (right ? "You knew it" : "See it again soon") : right ? "Right" : "Not quite";
-    const sign = size => Icon(right ? "check-circle" : "x-circle", { font: size, style: "fill", color: ink });
+    const options = optionsOf(card, todayOf(ctx), small ? 3 : 4), option = (o, height, font = 13) => Button({ action: "choose", args: { i: o.i }, ...WIDE },
+      HStack({ spacing: font > 13 ? 12 : 8, height, ...LEFT }, bubble("ABCD"[options.indexOf(o)], hue, font > 13 ? 28 : 24), t(o.text, font, font > 13 ? "medium" : "regular", { lineLimit: 2, lineGap: 0, minScale: 0.86, ...LEFT })));
+    const verdict = asks ? (right ? "You knew it" : "See it again soon") : right ? "Right" : "Not quite", tone = right ? GOOD : BAD, said = asks ? "" : (right ? "" : "Answer: ") + card.options[0];
+    const subject = (font, o) => t(look.name, font, "semibold", { color: hue, ...o });
     if (compact) {
-      if (!flipped && small && s.open !== card.id) return VStack(col, second(look.name, 15, { padding: { bottom: 4 } }), t(card.short, wrap(card.short, 17, 122).length <= 2 ? 17 : 15, "bold", { lineLimit: 3, accentable: true, ...LEFT, ...swap }), Spacer({ minLength: 0 }),
+      if (!flipped && small && s.open !== card.id) return VStack(col, subject(13, { padding: { bottom: 4 } }), t(card.short, wrap(card.short, 17, 122).length <= 2 ? 17 : 15, "bold", { lineLimit: 3, accentable: true, ...LEFT, ...swap }), Spacer({ minLength: 0 }),
         low(main("Options", "options", { ...WIDE, padding: { horizontal: 6 } })));
       if (!flipped && small) return VStack({ ...root, spacing: 8 }, VStack({ spacing: 8, margin: -4, ...FULL }, options.map(o => option(o, 38))));
-      if (!flipped) return VStack(col, HStack({ spacing: 8, ...WIDE }, Icon(look.icon, { font: 28, style: "duotone", color: ink }), t(card.short, 17, "bold", { minScale: 0.77, accentable: true, ...LEFT, ...swap })), Spacer({ minLength: 8 }), VStack({ margin: { bottom: -4 }, ...WIDE }, pairs(38)));
+      if (!flipped) return VStack(col, subject(13), t(card.short, 17, "bold", { minScale: 0.77, padding: { top: 2 }, accentable: true, ...LEFT, ...swap }), Spacer({ minLength: 4 }),
+        VStack({ spacing: 8, margin: { bottom: -4 }, ...WIDE }, [0, 2].map(i => options[i] ? HStack({ spacing: 12, ...WIDE }, options.slice(i, i + 2).map(o => option(o, 34))) : null)));
       const [width, max] = SPLIT[f], parts = partsIn(card.why, 13, width, max), first = small ? 1 : 0, part = Math.min(s.part, parts.length - 1 + first), more = part < parts.length - 1 + first;
       const go = more ? main(small && !part ? "Why" : "More", "turnPart", { ...(small ? WIDE : {}) }) : main("Next", "next", { ...(small ? WIDE : {}) });
-      if (small) return VStack({ ...col, spacing: 4 }, part ? t(parts[part - 1], 13, "regular", { lineLimit: max, ...LEFT, ...swap }) : [HStack({ spacing: 6 }, t(verdict, 15, "bold"), sign(17)), asks ? null : t(card.options[0], 13, "regular", { lineLimit: 3, ...LEFT })], Spacer({ minLength: 0 }), low(go, undo));
-      return VStack(col, t(asks ? card.short : card.options[0], 15, "bold", { minScale: 0.88, padding: { bottom: 6 }, ...LEFT }), t(parts[part], 13, "regular", { lineLimit: max, ...LEFT, ...swap }), Spacer({ minLength: 0 }),
-        low(HStack({ spacing: 6, padding: { leading: 4 } }, sign(20), t(verdict, 15, "semibold")), Spacer({ minLength: 0 }), undo, right && !asks && !more ? quiet("Guessed", "guessed", { padding: { horizontal: 10 } }) : null, go));
+      if (small) return VStack({ ...col, spacing: 4 }, part ? t(parts[part - 1], 13, "regular", { lineLimit: max, ...LEFT, ...swap }) : [HStack({ spacing: 6 }, mark(right, 20), t(verdict, 15, "bold", { color: tone })), asks ? null : t(said, 13, "regular", { lineLimit: 3, ...LEFT })], Spacer({ minLength: 0 }), low(go, undo));
+      return VStack(col, t(asks ? card.short : said, 15, "bold", { minScale: 0.88, padding: { bottom: 6 }, ...LEFT }), t(parts[part], 13, "regular", { lineLimit: max, ...LEFT, ...swap }), Spacer({ minLength: 0 }),
+        low(HStack({ spacing: 6, padding: { leading: 4 } }, mark(right, 20), t(verdict, 15, "semibold", { color: tone })), Spacer({ minLength: 0 }), undo, right && !asks && !more ? quiet("Guessed", "guessed") : null, go));
     }
 
-    const head = HStack({ spacing: 12, height: 44, ...WIDE }, Icon(look.icon, { font: 28, style: "duotone", color: ink }),
-      VStack({ align: "leading", spacing: 7, ...LEFT }, t(look.name, 15, "semibold", LEFT), second(fromClass(ctx, [card]).length ? deck.length + " left · from today's class" : deck.length + " left today" + run, 15, { minScale: 0.86, ...LEFT })), f === "extraWide" ? null : refresh);
-    const face = (font, lines) => flipped
-      ? [VStack({ align: "leading", spacing: 8, ...LEFT }, HStack({ spacing: 6 }, t(verdict, 15, "semibold"), sign(17)), asks ? null : t(card.options[0], 20, "bold", { lineLimit: 2, ...LEFT }), t(card.why, 15, "regular", { lineLimit: 10, minScale: 0.87, ...LEFT, padding: { top: 4 }, ...swap })), Spacer({ minLength: 8 }), low(undo, right && !asks ? quiet("I guessed", "guessed", { height: 40 }) : null, main(right && !asks ? "Next" : "Next question", "next", { ...WIDE, height: 40 }))]
-      : [t(card.q, font, "bold", { lineLimit: lines, minScale: 0.86, accentable: true, ...LEFT, ...swap }), Spacer({ minLength: 8 }), VStack({ spacing: 8, margin: { horizontal: -4, bottom: f === "extraLarge" ? 0 : -4 }, ...WIDE }, options.map(o => option(o, 38)))];
-    if (f === "large") return VStack(col, head, gap(10), face(wrap(card.q, 20, 302).length > 3 ? 17 : 20, 4));
+    const status = fromClass(ctx, [card]).length ? "From today's class · " + deck.length + " left" : deck.length + " left" + run;
+    const head = HStack({ spacing: 8, height: 32, ...WIDE }, subject(15), second(status, 13, { minScale: 0.86, ...LEFT }), wide ? null : refresh);
+    const long = wrap(card.q, 20, 302).length > 3;
+    const page = flipped
+      ? [HStack({ spacing: 8 }, mark(right, 24), t(verdict, 15, "semibold", { color: tone })), gap(8), asks ? null : t(said, 20, "bold", { lineLimit: 2, ...LEFT }), gap(8), t(card.why, 15, "regular", { lineLimit: 10, minScale: 0.87, ...LEFT, ...swap }), Spacer({ minLength: 8 }),
+        low(undo, right && !asks ? quiet("I guessed", "guessed", { height: 40 }) : null, main(right && !asks ? "Next" : "Next question", "next", { ...WIDE, height: 40 }))]
+      : [t(card.q, long ? 17 : 20, "bold", { lineLimit: 4, minScale: 0.86, accentable: true, ...LEFT, ...swap }), Spacer({ minLength: 8 }), VStack({ spacing: 0, margin: { bottom: f === "extraLarge" ? 0 : -4 }, ...WIDE }, options.map(o => [rule(), option(o, 44, 15)]))];
+    if (f === "large") return VStack(col, head, gap(6), page);
 
-    const names = deck.slice(1, f === "extraWide" ? 4 : 3);
-    const next = VStack({ align: "leading", spacing: 10, ...LEFT }, t(names.length ? "Up next" : "Last card", 15, "semibold", LEFT),
-      names.map(c => HStack({ spacing: 10, ...WIDE }, Icon(lookOf(c.sub).icon, { font: 17, color: gray }), second(c.short, 15, { minScale: 0.86, ...LEFT }))));
-    if (f === "extraWide") return HStack({ ...root, spacing: 32 }, VStack({ align: "leading", spacing: 0, ...FULL }, head, gap(10), face(wrap(card.q, 20, 302).length > 3 ? 17 : 20, 4)),
-      VStack({ align: "leading", spacing: 0, ...FULL }, HStack({ height: 44, ...WIDE }, t("Learned by subject", 15, "semibold", LEFT), refresh), gap(8), grid, Spacer({ minLength: 16 }), next));
-    return VStack(col, head, gap(12), VStack({ align: "leading", spacing: 0, height: 270, ...WIDE, frameAlign: "topLeading" }, face(wrap(card.q, 20, 302).length > 3 ? 17 : 20, 4)), Spacer({ minLength: 14 }), grid, gap(12), next);
+    const names = deck.slice(1, wide ? 4 : 3);
+    const next = VStack({ align: "leading", spacing: 8, ...LEFT }, t(names.length ? "Up next" : "Last card", 13, "semibold", LEFT), names.map(c => second(c.short, 15, { minScale: 0.86, ...LEFT })));
+    if (wide) return HStack({ ...root, spacing: 32 }, VStack({ align: "leading", spacing: 0, ...FULL }, head, gap(6), page),
+      VStack({ align: "leading", spacing: 0, ...FULL }, HStack({ height: 32, ...WIDE }, t("Learned by subject", 15, "semibold", LEFT), refresh), gap(8), grid, Spacer({ minLength: 16 }), next));
+    return VStack(col, head, gap(6), VStack({ align: "leading", spacing: 0, height: 288, ...WIDE, frameAlign: "topLeading" }, page), Spacer({ minLength: 12 }), rule(), gap(12), grid, gap(12), next);
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
