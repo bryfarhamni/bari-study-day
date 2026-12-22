@@ -1,6 +1,7 @@
 // STUDY_APP v1: Bari's study day for Scriptable. Loaded by the "Study Cards" loader script.
 // Widget: streak, cards today, next card. Tap: the full study dashboard, saved on this phone.
 const BASE = "https://gist.githubusercontent.com/bryfarhamni/398641246ca73a904856bc5a40d5c13e/raw/";
+const REPO = "https://raw.githubusercontent.com/bryfarhamni/bari-study-day/main/";
 const GOAL = 10, NEWMAX = 8;
 
 const VIOLET = Color.dynamic(new Color("#5B2EDB"), new Color("#1B1036"));
@@ -17,9 +18,9 @@ const F = name => fm.joinPath(dir, name);
 const read = (name, fallback) => { try { return fm.fileExists(F(name)) ? fm.readString(F(name)) : fallback; } catch (e) { return fallback; } };
 const write = (name, text) => fm.writeString(F(name), text);
 
-async function fetchText(name, check) {
+async function fetchText(name, check, base = BASE) {
   try {
-    const req = new Request(BASE + name + "?t=" + Date.now());
+    const req = new Request(base + name + "?t=" + Date.now());
     req.timeoutInterval = 12;
     const text = await req.loadString();
     if (text && check(text)) { write(name, text); return text; }
@@ -27,8 +28,12 @@ async function fetchText(name, check) {
   return read(name, null);
 }
 const loadDeck = async () => {
-  const t = await fetchText("cards.json", s => { try { return Array.isArray(JSON.parse(s).cards); } catch (e) { return false; } });
+  const t = await fetchText("cards.json", s => { try { return Array.isArray(JSON.parse(s).cards); } catch (e) { return false; } }, REPO);   // the repo has the options and concepts
   try { return t ? JSON.parse(t) : null; } catch (e) { return null; }
+};
+const loadClasses = async () => {
+  const t = await fetchText("timetable.json", s => { try { return Array.isArray(JSON.parse(s).classes); } catch (e) { return false; } }, REPO);
+  try { return t ? JSON.parse(t).classes : []; } catch (e) { return []; }
 };
 const loadDashboard = () => fetchText("dashboard.html", s => s.includes("</html>") && s.includes("bari-study-v2"));
 const loadState = () => { try { return JSON.parse(read("state.json", "{}")) || {}; } catch (e) { return {}; } };
@@ -39,8 +44,20 @@ const dstr = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.ge
 const addDays = (s, n) => { const [y, m, d] = s.split("-").map(Number); return dstr(new Date(y, m - 1, d + n)); };
 const today = () => dstr(new Date());
 
+// ----- questions from the classes of the day -----
+// Cards of the classes that have ended on `date` ("2027-01-11") by `time` ("15:30"): by topic where cards have it, else by subject
+const classCards = (cards, classes, date, time) => {
+  const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const over = (classes ?? []).filter(c => c && c.date === date && /^\d\d:\d\d$/.test(c.end) && c.end <= time);
+  return [...new Set(over.flatMap(k => {
+    const all = cards.filter(c => c.sub === k.sub), exact = k.topic ? all.filter(c => same(c.topic, k.topic)) : [];
+    return exact.length ? exact : all;
+  }))];
+};
+const clock = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+
 // ----- read progress saved by the dashboard -----
-function summary(D, deck) {
+function summary(D, deck, classes) {
   const log = D.log || {}, days = log.days || {}, t = today();
   let s = 0, d = days[t] ? t : addDays(t, -1);
   while (days[d]) { s++; d = addDays(d, -1); }
@@ -50,7 +67,9 @@ function summary(D, deck) {
   const newLeft = Math.max(0, NEWMAX + ((log.extra || {})[t] || 0) - ((log.newDays || {})[t] || 0));
   const fresh = cards.filter(c => !p(c.id)).slice(0, newLeft);
   const doneToday = days[t] || 0;
-  return { streak: s, doneToday, xp: log.xp || 0, queue: [...due, ...fresh] };
+  const seen = D.cls && D.cls.day === t ? D.cls.ids : [];
+  const lesson = classCards(cards, classes, t, clock()).filter(c => !seen.includes(c.id));
+  return { streak: s, doneToday, xp: log.xp || 0, queue: [...new Set([...lesson, ...due, ...fresh])] };
 }
 const subName = (deck, c) => (deck && deck.subjects && deck.subjects[c.sub] ? deck.subjects[c.sub].name : "Your card");
 const subColor = (deck, c) => new Color(deck && deck.subjects && deck.subjects[c.sub] ? deck.subjects[c.sub].color : "#8B5CF6");
@@ -61,11 +80,11 @@ function addText(stack, text, font, color, lines = 1) {
   t.font = font; t.textColor = color; t.lineLimit = lines; t.minimumScaleFactor = 0.7;
   return t;
 }
-function buildWidget(deck, D, family) {
-  const S = summary(D, deck), w = new ListWidget();
+function buildWidget(deck, D, family, classes) {
+  const S = summary(D, deck, classes), w = new ListWidget();
   w.backgroundColor = VIOLET;
   w.setPadding(14, 14, 14, 14);
-  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);   // so a class that has ended shows within about half an hour
   const done = Math.min(S.doneToday, GOAL), finished = S.doneToday >= GOAL || !S.queue.length;
   if (family && family.startsWith("accessory")) {
     if (family === "accessoryInline") { w.addText("📚 " + done + "/" + GOAL + " · 🔥" + S.streak); return w; }
@@ -120,13 +139,57 @@ function buildWidget(deck, D, family) {
 }
 
 // ----- opens on a question, with the full dashboard one tap away -----
-const QUIZ = `<style>
+const QUIZ_BAR = `<style>
 body.quiz>*:not(main):not(#toast):not(#quizBar),body.quiz main>*:not(#study),body.quiz #study>*:not(#paneCards),body.quiz #paneCards>*:not(#flash){display:none!important}
 body.quiz main{padding-top:20px}
 #quizBar{text-align:center;padding:16px}
+#flash .opts{display:grid;gap:8px}
+#flash .opts button{text-align:left;background:var(--card);line-height:1.3}
+#flash .opts .yes{background:#d4f3e4;color:#0b5e40}#flash .opts .no{background:#ffdbe4;color:#8a1030}
+#flash h4{margin:0 0 4px;font-size:15px}
 </style>
 <div id="quizBar"><button id="quizBtn"></button></div>
-<script>(() => {
+`;
+const quizCode = () => `;(() => {
+  let pick = null, order = null;   // the option chosen, and the order of the options on screen
+  // Cards of today's classes come first, each once a day. One that is not due yet keeps its schedule, unless it was forgotten
+  const classCards = ${classCards.toString()}, topics = new Map((window.__CARDS || []).map(c => [c.id, c.topic]));
+  const seen = () => (D.cls && D.cls.day === today() ? D.cls.ids : []), clock = () => new Date().toTimeString().slice(0, 5);
+  const lesson = () => classCards(allCards().map(c => ({ ...c, topic: c.topic || topics.get(c.id) || c.lec })), window.__CLASSES, today(), clock()).map(c => c.id).filter(id => !seen().includes(id));
+  const usual = queueIds, rate = grade;
+  queueIds = () => [...new Set([...lesson(), ...usual()])];
+  grade = g => {
+    const id = cur, old = prog(id), early = old && old.due > today(), first = lesson().includes(id);
+    if (first) put("cls", { day: today(), ids: [...seen(), id] });
+    order = null; pick = null;
+    rate(g);
+    if (early && g) put("p_" + id, old);
+  };
+  // Multiple choice: 4 options, then the concept behind the question. A card with no options keeps the old way
+  const deck = new Map((window.__CARDS || []).map(c => [c.id, c])), usualStudy = renderStudy, flash = document.getElementById("flash");
+  renderStudy = () => {
+    usualStudy();
+    const c = deck.get(cur);
+    if (!c || sess >= SESSION || !Array.isArray(c.options) || c.options.length < 2 || (shown && pick?.id !== cur)) return;
+    if (order?.id !== cur) {
+      const list = c.options.map((text, i) => ({ text, i }));
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      order = { id: cur, list }; pick = null;
+    }
+    const done = pick?.id === cur, right = done && pick.i === 0, today = lesson().includes(cur);
+    const pips = flash.querySelector(".pips")?.outerHTML || "";
+    flash.innerHTML = pips + '<div class="row">' + tag(c.sub) + '<span class="note" style="margin:0">' + (today ? "From today's class" : prog(cur) ? "Review" : "New card") + '</span></div>'
+      + '<div class="q">' + esc(c.q) + '</div><div class="opts">'
+      + order.list.map(o => '<button data-o="' + o.i + '"' + (done ? ' disabled style="opacity:1" class="' + (o.i === 0 ? "yes" : o.i === pick.i ? "no" : "") + '"' : "") + '>' + (done && o.i === 0 ? "✓ " : done && o.i === pick.i ? "✗ " : "") + esc(o.text) + '</button>').join("") + '</div>'
+      + (done ? '<div class="a" aria-live="polite"><h4>' + (right ? "Right" : "Not quite") + '</h4>' + esc(c.a) + '</div>' + (c.concept ? '<div class="a"><h4>The concept</h4>' + esc(c.concept) + '</div>' : "")
+        + '<div class="row"><button class="hot" data-g="' + (right ? 2 : 0) + '">Next question</button><button class="ghost" data-undo>Undo</button></div>' : "");
+  };
+  flash.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.o !== undefined && !b.disabled) { pick = { id: cur, i: +b.dataset.o }; shown = true; renderStudy(); }
+    else if (b.dataset.undo !== undefined) { pick = null; shown = false; renderStudy(); }
+  });
+  cur = null; renderStudy(); renderHead();
   const bar = document.getElementById("quizBar"), btn = document.getElementById("quizBtn");
   const set = on => {
     document.body.classList.toggle("quiz", on);
@@ -136,11 +199,17 @@ body.quiz main{padding-top:20px}
   };
   btn.onclick = () => set(!document.body.classList.contains("quiz"));
   set(true);
-})()</script>`;
+})();
+`;
+// The dashboard keeps its code in one { } block, so the quiz goes in at the end of that block, where it can reach it
+const withQuiz = page => {
+  const open = page.lastIndexOf("<script>"), close = page.lastIndexOf("}", page.lastIndexOf("</script>"));
+  return open < 0 || close < open ? page : page.slice(0, open) + QUIZ_BAR + page.slice(open, close) + quizCode() + page.slice(close);
+};
 
 // ----- full dashboard in the app -----
 const sleep = ms => new Promise(r => Timer.schedule(ms, false, r));
-async function openDashboard(deck) {
+async function openDashboard(deck, classes) {
   const html = await loadDashboard();
   if (!html) {
     const a = new Alert();
@@ -151,11 +220,9 @@ async function openDashboard(deck) {
     return;
   }
   const safe = o => JSON.stringify(o).replace(/</g, "\\x3c");
-  const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
+  const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CLASSES=" + safe(classes) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
   const wv = new WebView();
-  const page = html.replace("<head>", "<head>" + inject);
-  const end = page.lastIndexOf("</body>");
-  await wv.loadHTML(end < 0 ? page : page.slice(0, end) + QUIZ + page.slice(end), "https://bari-study.local/");
+  await wv.loadHTML(withQuiz(html).replace("<head>", () => "<head>" + inject), "https://bari-study.local/");
   const save = async () => {
     try {
       const s = await Promise.race([wv.evaluateJavaScript("JSON.stringify(window.__STATE||null)"), sleep(1500).then(() => null)]);
@@ -170,11 +237,11 @@ async function openDashboard(deck) {
 }
 
 module.exports.run = async () => {
-  const deck = await loadDeck();
+  const deck = await loadDeck(), classes = await loadClasses();
   if (config.runsInWidget) {
-    Script.setWidget(buildWidget(deck, loadState(), config.widgetFamily));
+    Script.setWidget(buildWidget(deck, loadState(), config.widgetFamily, classes));
   } else {
-    await openDashboard(deck);
+    await openDashboard(deck, classes);
   }
   Script.complete();
 };
