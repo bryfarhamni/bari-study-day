@@ -1,6 +1,7 @@
 {
- "version": 1,
- "updated": "2026-12-16",
+ "version": 2,
+ "updated": "2026-12-22",
+ "about": "options: the right one stands first, the apps shuffle them. concept: the idea behind the question. topic (optional): matches a class in timetable.json.",
  "subjects": {
   "mcb": {
    "name": "MCB",
@@ -33,238 +34,476 @@
    "sub": "disa",
    "short": "Why triage in a disaster?",
    "q": "Why do we triage in a disaster instead of treating whoever we reach first?",
-   "a": "Demand is greater than resources. Triage sorts victims by severity so we do the greatest good for the greatest number and give care in time."
+   "a": "Demand is greater than resources. Triage sorts victims by severity so we do the greatest good for the greatest number and give care in time.",
+   "options": [
+    "Needs exceed resources",
+    "To treat the nearest first",
+    "To record names early",
+    "To avoid hospital transfer"
+   ],
+   "concept": "Everyday care does the most for each patient. When victims outnumber staff and supplies, the goal shifts to the most survivors overall. Care goes first to those who are critical but can be saved, and tags are checked again as people change."
   },
   {
    "id": "r1",
    "sub": "rsch",
    "short": "More people fix which error?",
    "q": "A bigger sample fixes which kind of error, random or systematic? Why?",
-   "a": "Random error: it scatters both ways and averages out as the sample grows. Bias pushes in one direction, so a bigger sample just repeats it."
+   "a": "Random error: it scatters both ways and averages out as the sample grows. Bias pushes in one direction, so a bigger sample just repeats it.",
+   "options": [
+    "Random error",
+    "Systematic error (bias)",
+    "Both kinds equally",
+    "Neither kind"
+   ],
+   "concept": "Every estimate has precision and accuracy. Random scatter cancels out as numbers grow, so precision improves. Bias comes from how you select or measure, so it shifts every result the same way. Only better design removes it."
   },
   {
    "id": "p1",
    "sub": "path",
    "short": "Why do injured cells swell?",
    "q": "Why do cells swell in reversible injury?",
-   "a": "Less ATP means the energy-dependent ion pumps in the membrane fail, so sodium and water flow in (hydropic change, vacuolar degeneration)."
+   "a": "Less ATP means the energy-dependent ion pumps in the membrane fail, so sodium and water flow in (hydropic change, vacuolar degeneration).",
+   "options": [
+    "Ion pumps fail without ATP",
+    "DNA breaks into fragments",
+    "Lysosomes burst open",
+    "Extra protein is made"
+   ],
+   "concept": "A cell keeps its size by pumping sodium out, which needs ATP. Low oxygen cuts ATP, so sodium stays in and water follows by osmosis. If ATP returns, the swelling reverses. Severe membrane damage is the point of no return."
   },
   {
    "id": "m1",
    "sub": "mcb",
    "short": "Mutant RAS: why cells divide?",
    "q": "Why does mutant RAS keep a cell dividing?",
-   "a": "RAS normally switches itself off by hydrolysing GTP to GDP. The mutant hydrolyses GTP too slowly, so the growth signal stays on."
+   "a": "RAS normally switches itself off by hydrolysing GTP to GDP. The mutant hydrolyses GTP too slowly, so the growth signal stays on.",
+   "options": [
+    "It stays bound to GTP",
+    "It cannot bind GTP",
+    "It loses its receptor",
+    "It destroys p53"
+   ],
+   "concept": "RAS is a switch: on with GTP, off with GDP. Growth factors turn it on briefly, then its own GTPase turns it off. If the off step is blocked, growth signals keep running down the MAPK pathway even with no growth factor."
   },
   {
    "id": "e1",
    "sub": "eco",
    "short": "Medical ecology: the 3 parts?",
    "q": "In the medical ecology model, what are the three parts and what links them?",
-   "a": "Host, agent and environment. The environment connects host and agent. An agent can be a microbe, or even sodium when there is too much."
+   "a": "Host, agent and environment. The environment connects host and agent. An agent can be a microbe, or even sodium when there is too much.",
+   "options": [
+    "Host, agent, environment",
+    "Doctor, patient, drug",
+    "Virus, vector, vaccine",
+    "Gene, diet, exercise"
+   ],
+   "concept": "Health is a balance. Disease appears when the agent gets stronger, the host gets weaker, or the environment brings them together. That gives three places to step in: attack the agent, protect the host, or change the environment."
   },
   {
    "id": "s1",
    "sub": "sport",
    "short": "HRmax and HR reserve?",
    "q": "How do you estimate maximum heart rate and heart rate reserve?",
-   "a": "HRmax = 220 − age. Heart rate reserve = HRmax − resting heart rate."
+   "a": "HRmax = 220 − age. Heart rate reserve = HRmax − resting heart rate.",
+   "options": [
+    "220 − age; max − resting",
+    "220 − resting; max − age",
+    "200 − age; max + resting",
+    "180 − age; max ÷ resting"
+   ],
+   "concept": "The reserve is how far your heart can climb from rest to maximum. Zones set as a share of it fit the person, because a fit person with a low resting rate has more range. 220 − age is only an average, so real maximums vary by 10 beats or more."
   },
   {
    "id": "d2",
    "sub": "disa",
    "short": "START: the victim walks. Tag?",
    "q": "START triage: a victim gets up and walks to you. What tag, and why start by calling out?",
-   "a": "GREEN. If they can walk, airway, breathing and circulation are working. Calling out sorts the walking wounded at once and frees you for those who can't move."
+   "a": "GREEN. If they can walk, airway, breathing and circulation are working. Calling out sorts the walking wounded at once and frees you for those who can't move.",
+   "options": [
+    "Green (minor)",
+    "Yellow (delayed)",
+    "Red (immediate)",
+    "Black (deceased)"
+   ],
+   "concept": "START checks the simplest sign first. Walking needs a working airway, breathing, circulation and brain, so walkers can wait. Clearing them fast lets one rescuer spend seconds on each remaining victim. Green people still get checked again."
   },
   {
    "id": "r2",
    "sub": "rsch",
    "short": "Type I vs type II error?",
    "q": "Type I vs type II error, using a green tea and blood pressure study?",
-   "a": "Type I (false positive): concluding green tea lowers BP when it doesn't; usually capped at α = 0.05. Type II (false negative): concluding it doesn't when it does."
+   "a": "Type I (false positive): concluding green tea lowers BP when it doesn't; usually capped at α = 0.05. Type II (false negative): concluding it doesn't when it does.",
+   "options": [
+    "I false alarm, II missed effect",
+    "I missed effect, II false alarm",
+    "Both are false alarms",
+    "Both are missed effects"
+   ],
+   "concept": "A test decides under uncertainty, so it can be wrong in two ways. A stricter α cuts false alarms but misses more real effects. A bigger sample lowers the miss rate β without raising α. Power is 1 − β: the chance to find a real effect."
   },
   {
    "id": "p2",
    "sub": "path",
    "short": "Which cell death inflames?",
    "q": "Why does necrosis cause inflammation but apoptosis doesn't?",
-   "a": "In necrosis membranes fall apart and enzymes leak out, which calls in inflammation. Apoptosis is regulated: the cell packages itself up and is cleared quietly."
+   "a": "In necrosis membranes fall apart and enzymes leak out, which calls in inflammation. Apoptosis is regulated: the cell packages itself up and is cleared quietly.",
+   "options": [
+    "Necrosis",
+    "Apoptosis",
+    "Both equally",
+    "Neither"
+   ],
+   "concept": "What matters is whether the contents escape. Necrosis breaks the membrane, and the spilled enzymes and danger signals call in neutrophils. Apoptosis uses caspases to pack the cell into sealed bodies that phagocytes eat before anything leaks."
   },
   {
    "id": "m2",
    "sub": "mcb",
    "short": "What is a regulatory mutation?",
    "q": "What is a regulatory mutation?",
-   "a": "A mutation in a non-coding sequence that controls a gene. It changes when or how much the gene is expressed, not the protein's structure."
+   "a": "A mutation in a non-coding sequence that controls a gene. It changes when or how much the gene is expressed, not the protein's structure.",
+   "options": [
+    "Alters how much is made",
+    "Swaps one amino acid",
+    "Adds an early stop codon",
+    "Fuses two proteins"
+   ],
+   "concept": "A gene has a coding part and control parts, such as promoters and enhancers, where transcription factors bind. Change a control part and the protein stays normal, but its amount, timing or tissue changes. Too much of a growth protein can drive cancer."
   },
   {
    "id": "e2",
    "sub": "eco",
    "short": "Blum's model: biggest factor?",
    "q": "Blum's model: rank its four factors from least to most impact on a population's health.",
-   "a": "Heredity, then health care services, then behaviour, then environment (the biggest)."
+   "a": "Heredity, then health care services, then behaviour, then environment (the biggest).",
+   "options": [
+    "Environment",
+    "Behaviour",
+    "Health care services",
+    "Heredity"
+   ],
+   "concept": "Blum sees health as the result of four linked forces, and most act outside hospitals. Clean water, safe housing and social conditions reach everyone at once and also shape behaviour. So prevention can do more for a population than treatment."
   },
   {
    "id": "s2",
    "sub": "sport",
    "short": "Moderate vs vigorous %HRmax?",
    "q": "By %HRmax, what counts as moderate and vigorous intensity?",
-   "a": "Moderate: 50–70% of HRmax. Vigorous: 70–85% (American Heart Association)."
+   "a": "Moderate: 50–70% of HRmax. Vigorous: 70–85% (American Heart Association).",
+   "options": [
+    "50–70%, then 70–85%",
+    "30–50%, then 50–70%",
+    "60–80%, then 80–100%",
+    "40–60%, then 60–75%"
+   ],
+   "concept": "Heart rate rises almost in step with oxygen use, so it shows how hard the body works. Moderate work is mostly aerobic and can last long. Vigorous work brings more gain per minute, but lactate builds up and you tire sooner."
   },
   {
    "id": "d3",
    "sub": "disa",
    "short": "START: adult breathes 34/min?",
    "q": "START: an adult breathes 34 times a minute. What tag? Do you check the pulse next?",
-   "a": "RED, and you stop there for this victim. A respiratory rate over 30 is enough for immediate."
+   "a": "RED, and you stop there for this victim. A respiratory rate over 30 is enough for immediate.",
+   "options": [
+    "Red, move on",
+    "Yellow, then check the pulse",
+    "Green, then check the pulse",
+    "Black, move on"
+   ],
+   "concept": "START asks about breathing, then perfusion, then mental status. The first failed check sets the tag, so more checks only cost time. Very fast breathing can mean shock, chest injury or low oxygen, and the patient can tire quickly."
   },
   {
    "id": "r3",
    "sub": "rsch",
    "short": "What does p < 0.05 let you do?",
    "q": "What does p < 0.05 let you do, and what doesn't it mean?",
-   "a": "Reject the null hypothesis: if there were truly no effect, a result this extreme would come up less than 5% of the time. It isn't the chance your hypothesis is true or how big the effect is."
+   "a": "Reject the null hypothesis: if there were truly no effect, a result this extreme would come up less than 5% of the time. It isn't the chance your hypothesis is true or how big the effect is.",
+   "options": [
+    "Reject the null hypothesis",
+    "Prove your hypothesis",
+    "Show the effect is large",
+    "Accept the null hypothesis"
+   ],
+   "concept": "The p value asks how surprising the data would be if nothing were going on. It depends on both effect size and sample size, so a tiny effect in a huge study can be significant. To judge importance, look at the effect size and confidence interval."
   },
   {
    "id": "p3",
    "sub": "path",
    "short": "Why do blood tests show an MI?",
    "q": "Why can blood tests detect a heart attack or liver damage?",
-   "a": "Necrotic cells leak their intracellular proteins into the circulation, and some are tissue-specific (e.g. troponin from heart muscle)."
+   "a": "Necrotic cells leak their intracellular proteins into the circulation, and some are tissue-specific (e.g. troponin from heart muscle).",
+   "options": [
+    "Dead cells leak their proteins",
+    "The heart makes extra",
+    "The liver stores troponin",
+    "Red cells break down"
+   ],
+   "concept": "Some proteins belong inside cells. When the membrane fails they reach the blood, so a raised level marks damage, and the type of protein points to the tissue. Timing helps too: troponin rises within hours and stays up for days."
   },
   {
    "id": "m3",
    "sub": "mcb",
    "short": "Why 1 hit for an oncogene?",
    "q": "Proto-oncogene vs tumour suppressor: why does one need one hit and the other two?",
-   "a": "An oncogene is a gain of function, so one mutated copy is enough to push growth. A tumour suppressor is a brake: you have to lose both copies to lose the brake."
+   "a": "An oncogene is a gain of function, so one mutated copy is enough to push growth. A tumour suppressor is a brake: you have to lose both copies to lose the brake.",
+   "options": [
+    "One active copy drives growth",
+    "Both copies must be lost",
+    "It is always inherited",
+    "It repairs DNA faster"
+   ],
+   "concept": "Think of a car. An oncogene is a stuck accelerator: one is enough. A tumour suppressor is a brake with a backup, so both must fail. People who inherit one broken copy, as in familial retinoblastoma, need only one more hit, so cancer comes earlier."
   },
   {
    "id": "e3",
    "sub": "eco",
    "short": "Primary vs secondary: when?",
    "q": "Primary vs secondary prevention in the natural history of disease?",
-   "a": "Primary: stop healthy people getting sick, before the agent reaches the host (prepathogenesis). Secondary: catch and treat the disease early in pathogenesis so it doesn't get worse."
+   "a": "Primary: stop healthy people getting sick, before the agent reaches the host (prepathogenesis). Secondary: catch and treat the disease early in pathogenesis so it doesn't get worse.",
+   "options": [
+    "Before disease; early disease",
+    "Early disease; before disease",
+    "Before disease; late disability",
+    "Late disease; early disease"
+   ],
+   "concept": "Disease has a timeline: exposure, silent changes, symptoms, outcome. Each level of prevention acts at one point. Vaccines act before it starts, screening finds the silent stage, and tertiary prevention, such as rehabilitation, limits disability."
   },
   {
    "id": "s3",
    "sub": "sport",
    "short": "The talk test levels?",
    "q": "The talk test: how do you tell light, moderate and vigorous?",
-   "a": "Light: you can sing. Moderate: you can talk but not sing. Vigorous: only a few words before pausing for breath."
+   "a": "Light: you can sing. Moderate: you can talk but not sing. Vigorous: only a few words before pausing for breath.",
+   "options": [
+    "Moderate: can talk, can't sing",
+    "Moderate: can sing easily",
+    "Light: only a few words",
+    "Vigorous: can talk at length"
+   ],
+   "concept": "As work gets harder, you make more carbon dioxide and breathe faster to clear it. Speech needs long, controlled breaths out, so it breaks up as breathing takes over. That makes talking a free test of intensity, with no watch needed."
   },
   {
    "id": "d4",
    "sub": "disa",
    "short": "START: no breath after airway?",
    "q": "START: a victim isn't breathing. You position the airway. What next?",
-   "a": "Breathes after positioning: RED. Still not breathing (apnoea): BLACK, and move on."
+   "a": "Breathes after positioning: RED. Still not breathing (apnoea): BLACK, and move on.",
+   "options": [
+    "Breathes: red. Still not: black",
+    "Breathes: green. Still not: red",
+    "Start CPR at once",
+    "Check the pulse first"
+   ],
+   "concept": "An airway blocked by the tongue is quick to fix, so START allows it. If breathing returns, the victim is critical but can be saved. If not, survival is very unlikely, and CPR would keep a rescuer from several others who could live."
   },
   {
    "id": "r4",
    "sub": "rsch",
    "short": "What is the Hawthorne effect?",
    "q": "What is the Hawthorne effect and how do you limit it?",
-   "a": "People change their behaviour because they know they are being observed, not because of the intervention. Limit it with randomisation and blinding."
+   "a": "People change their behaviour because they know they are being observed, not because of the intervention. Limit it with randomisation and blinding.",
+   "options": [
+    "Being watched changes you",
+    "People forget exposures",
+    "A fake pill brings relief",
+    "Sicker people drop out"
+   ],
+   "concept": "Being studied is itself an exposure. If only one group feels watched, its change looks like a treatment effect. A control group that gets the same attention lets you separate the two, which is why randomisation and blinding matter."
   },
   {
    "id": "p4",
    "sub": "path",
    "short": "Redness, swelling, pain: why?",
    "q": "Acute inflammation: which mechanism gives redness and heat, which gives swelling, which gives pain?",
-   "a": "Redness and heat: vasodilation. Swelling: increased vascular permeability, fluid and protein leak out (exudate). Pain: chemical mediators stimulating nerve endings."
+   "a": "Redness and heat: vasodilation. Swelling: increased vascular permeability, fluid and protein leak out (exudate). Pain: chemical mediators stimulating nerve endings.",
+   "options": [
+    "Dilation, leak, mediators",
+    "Leak, dilation, clotting",
+    "Clotting, mediators, leak",
+    "Fibrosis, dilation, leak"
+   ],
+   "concept": "Inflammation brings defenders to an injury. Histamine and prostaglandins widen arterioles, so more warm blood arrives, and leaky venules let out fluid and antibodies. Prostaglandins and bradykinin act on nerves, so you protect the area."
   },
   {
    "id": "m4",
    "sub": "mcb",
    "short": "How does miRNA silence a gene?",
    "q": "How do miRNA and lncRNA silence genes?",
-   "a": "miRNA (about 22 nt) binds mRNA and represses translation. lncRNA binds chromatin and blocks RNA polymerase from the coding genes there."
+   "a": "miRNA (about 22 nt) binds mRNA and represses translation. lncRNA binds chromatin and blocks RNA polymerase from the coding genes there.",
+   "options": [
+    "Stops mRNA translation",
+    "Cuts the DNA of the gene",
+    "Copies mRNA into DNA",
+    "Breaks down the protein"
+   ],
+   "concept": "Not all RNA becomes protein: some controls other genes. miRNA works after transcription, pairing with mRNA so less protein is made. lncRNA can act earlier, at the chromatin. Losing a miRNA that restrains an oncogene can promote cancer."
   },
   {
    "id": "e4",
    "sub": "eco",
    "short": "One Health: its 3 areas?",
    "q": "One Health: what are its three areas of work, and why does it matter?",
-   "a": "Food safety, control of zoonoses, and fighting antibiotic resistance. Human health is tied to animals and the shared environment, as COVID-19 starting in bats showed."
+   "a": "Food safety, control of zoonoses, and fighting antibiotic resistance. Human health is tied to animals and the shared environment, as COVID-19 starting in bats showed.",
+   "options": [
+    "Food, zoonoses, resistance",
+    "Diet, exercise, sleep",
+    "Surgery, drugs, vaccines",
+    "Air, noise, traffic"
+   ],
+   "concept": "People, animals and ecosystems share microbes. Antibiotics used in farming select resistant bacteria that can reach us through food and water, and many new infections start in animals. So doctors, vets and environmental experts must act together."
   },
   {
    "id": "s4",
    "sub": "sport",
-   "short": "What does FITT stand for?",
-   "q": "What does FITT stand for, and the weekly target for moderate exercise?",
-   "a": "Frequency, Intensity, Time, Type. Moderate: about 5 times a week, 150–300 minutes. Vigorous: 3 times, 75–150 minutes."
+   "short": "Moderate exercise: weekly goal?",
+   "q": "What is the weekly target for moderate exercise?",
+   "a": "Frequency, Intensity, Time, Type. Moderate: about 5 times a week, 150–300 minutes. Vigorous: 3 times, 75–150 minutes.",
+   "options": [
+    "5 times, 150–300 min",
+    "3 times, 30–60 min",
+    "7 times, 60–90 min",
+    "2 times, 45–60 min"
+   ],
+   "concept": "The body adapts only when challenged a little more than usual: overload. FITT (frequency, intensity, time, type) gives you four dials to turn. They trade off: vigorous work is harder, so about half the minutes gives a similar benefit."
   },
   {
    "id": "d5",
    "sub": "disa",
    "short": "START perfusion: when RED?",
    "q": "START perfusion check: what makes a victim RED here?",
-   "a": "No radial pulse, or capillary refill over 2 seconds. Control obvious bleeding with a pressure bandage."
+   "a": "No radial pulse, or capillary refill over 2 seconds. Control obvious bleeding with a pressure bandage.",
+   "options": [
+    "Refill over 2 s or no pulse",
+    "Heart rate over 100",
+    "Refill under 2 s",
+    "Pale skin alone"
+   ],
+   "concept": "Perfusion means blood reaching the tissues. In shock the body narrows skin vessels to protect the heart and brain, so refill slows and the wrist pulse fades. Heavy bleeding is worth pausing for, since pressure can save a life in seconds."
   },
   {
    "id": "r5",
    "sub": "rsch",
    "short": "Descriptive vs analytic study?",
    "q": "Descriptive vs analytic study?",
-   "a": "Descriptive answers what, who, where, when (e.g. prevalence) with no hypothesis test. Analytic tests an association between exposure and outcome, with a comparison group (why and how)."
+   "a": "Descriptive answers what, who, where, when (e.g. prevalence) with no hypothesis test. Analytic tests an association between exposure and outcome, with a comparison group (why and how).",
+   "options": [
+    "Analytic tests a link",
+    "Descriptive tests a link",
+    "Descriptive needs controls",
+    "Analytic only counts cases"
+   ],
+   "concept": "Research moves from pattern to cause. Descriptive work shows who is ill, where and when, and suggests a hypothesis. Analytic studies, such as cohort and case-control, compare groups to test it. With no comparison, you can't link an exposure to a disease."
   },
   {
    "id": "p5",
    "sub": "path",
    "short": "Acute vs chronic: main cells?",
    "q": "Acute vs chronic inflammation: main cells and time course?",
-   "a": "Acute: neutrophils, minutes to days, innate. Chronic: macrophages, lymphocytes and plasma cells, weeks to months, with tissue destruction and fibrosis."
+   "a": "Acute: neutrophils, minutes to days, innate. Chronic: macrophages, lymphocytes and plasma cells, weeks to months, with tissue destruction and fibrosis.",
+   "options": [
+    "Neutrophils; macrophages",
+    "Macrophages; neutrophils",
+    "Lymphocytes; neutrophils",
+    "Eosinophils; platelets"
+   ],
+   "concept": "Neutrophils arrive fast but are short-lived, so they lead first. If the cause stays, macrophages and lymphocytes take over and keep activating each other. Damage and repair then run side by side, which is why chronic inflammation often scars."
   },
   {
    "id": "e5",
    "sub": "eco",
    "short": "The wellness model, in a line?",
    "q": "What does the wellness model say about being sick or healthy?",
-   "a": "They are a spectrum, not two boxes. Disease like diabetes was developing long before symptoms or diagnosis."
+   "a": "They are a spectrum, not two boxes. Disease like diabetes was developing long before symptoms or diagnosis.",
+   "options": [
+    "Health is a spectrum",
+    "Health is the lack of disease",
+    "You are either sick or well",
+    "Only symptoms count"
+   ],
+   "concept": "Health is a line from early death to high wellness, and you can move either way at any time. Someone with no symptoms can already be sliding towards disease. So care should start before illness, with habits, checks and support."
   },
   {
    "id": "s5",
    "sub": "sport",
    "short": "What is 1 MET?",
    "q": "What is 1 MET?",
-   "a": "The energy you use at rest. METs compare your working metabolic rate with your resting rate."
+   "a": "The energy you use at rest. METs compare your working metabolic rate with your resting rate.",
+   "options": [
+    "Energy used at rest",
+    "Energy of a brisk walk",
+    "Maximum oxygen uptake",
+    "Calories burned in an hour"
+   ],
+   "concept": "One MET is about 3.5 mL of oxygen per kg per minute. Counting effort in multiples of rest lets you compare activities between people of any size. Light is under 3 METs, moderate is 3 to 6, and vigorous is 6 or more."
   },
   {
    "id": "d6",
    "sub": "disa",
    "short": "START: pulse OK, obeys. Tag?",
    "q": "START mental status: breathing under 30, radial pulse present. Then?",
-   "a": "Give a simple command. Can't follow it: RED. Follows it: YELLOW (treatment can be delayed)."
+   "a": "Give a simple command. Can't follow it: RED. Follows it: YELLOW (treatment can be delayed).",
+   "options": [
+    "Yellow (delayed)",
+    "Red (immediate)",
+    "Green (minor)",
+    "Black (deceased)"
+   ],
+   "concept": "Mental status is checked last because the brain needs both oxygen and blood flow. Following a command shows it gets enough for now. This person can't walk, so isn't green, but is stable enough to wait. Check again: yellow can turn red."
   },
   {
    "id": "r6",
    "sub": "rsch",
    "short": "Where is recall bias a risk?",
    "q": "Where is recall bias a problem and how do you reduce it?",
-   "a": "In retrospective studies like case-control, where cases remember exposures differently. Blind and train data collectors and keep the recall period short."
+   "a": "In retrospective studies like case-control, where cases remember exposures differently. Blind and train data collectors and keep the recall period short.",
+   "options": [
+    "Case-control studies",
+    "Prospective cohort studies",
+    "Randomised trials",
+    "Laboratory experiments"
+   ],
+   "concept": "Bias appears when information differs between groups for the wrong reason. Ill people search their memory for a cause and healthy people don't, so an exposure can look linked when it isn't. Old records, or asking before disease starts, avoid this."
   },
   {
    "id": "p6",
    "sub": "path",
    "short": "What is a granuloma?",
    "q": "What is a granuloma, and when does one form?",
-   "a": "A collection of activated (epithelioid) macrophages ringed by lymphocytes and plasma cells. It forms when the body can't get rid of the agent, e.g. TB or a foreign body."
+   "a": "A collection of activated (epithelioid) macrophages ringed by lymphocytes and plasma cells. It forms when the body can't get rid of the agent, e.g. TB or a foreign body.",
+   "options": [
+    "Ball of active macrophages",
+    "Pool of dead neutrophils",
+    "Clot inside a vessel",
+    "Benign gland tumour"
+   ],
+   "concept": "When macrophages can't digest something, the body walls it off. T cells release interferon-gamma, which turns macrophages into epithelioid cells in a tight ball. It contains the agent but may not kill it, so TB can return when immunity falls."
   },
   {
    "id": "s6",
    "sub": "sport",
-   "short": "Training: 4 long-term effects?",
-   "q": "Name four long-term effects of regular exercise training.",
-   "a": "Higher VO₂max, lower resting heart rate and blood pressure, more muscle mass, better insulin sensitivity, more mitochondria and fat oxidation."
+   "short": "A long-term effect of training?",
+   "q": "Which of these is a long-term effect of regular exercise training?",
+   "a": "Higher VO₂max, lower resting heart rate and blood pressure, more muscle mass, better insulin sensitivity, more mitochondria and fat oxidation.",
+   "options": [
+    "Lower resting heart rate",
+    "Higher resting heart rate",
+    "Higher blood pressure",
+    "Fewer mitochondria"
+   ],
+   "concept": "Repeated overload makes the body adapt. The heart pumps more per beat, so it needs fewer beats at rest. Muscles grow more capillaries and mitochondria and take up glucose better. The effects fade within weeks if training stops."
   },
   {
    "id": "d7",
    "sub": "disa",
    "short": "Why JumpSTART for children?",
    "q": "Why is START changed for children (JumpSTART)?",
-   "a": "An apnoeic child more often has a primary breathing problem and may be saved: if there is a pulse, give 5 rescue breaths. Normal RR is 15–45, and AVPU replaces obeying commands."
+   "a": "An apnoeic child more often has a primary breathing problem and may be saved: if there is a pulse, give 5 rescue breaths. Normal RR is 15–45, and AVPU replaces obeying commands.",
+   "options": [
+    "Breathing usually fails first",
+    "Children can't be tagged black",
+    "Their pulse can't be felt",
+    "They need no airway check"
+   ],
+   "concept": "Adults often stop breathing because the heart has failed. Children more often stop because of the airway or lungs, while the heart still beats for a short time, so a few breaths can bring them back. Normal rates differ by age too, so adult cut-offs mislead."
   }
  ]
 }

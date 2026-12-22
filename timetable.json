@@ -1,0 +1,6 @@
+{
+ "version": 1,
+ "about": "One entry for each class, times in your local time, 24-hour. sub is a subject id from cards.json. topic is optional: cards with the same \"topic\" in cards.json come first, else all cards of the subject.",
+ "example": {"date": "2027-01-11", "start": "08:00", "end": "09:40", "type": "lecture", "sub": "path", "topic": "Cell injury"},
+ "classes": []
+}
