@@ -1,1 +1,33 @@
-{"skill": "0c962cd2.a6d4636a", "harness": "1.1", "name": "Study Flashcards", "prompt": "Make iPhone widget: a flashcard from my study day cards, coloured by subject (MCB, Patho, Research and so on). Tap it to see the answer.", "look": {"level": 3, "style": "Subject divider", "idea": "One question now, answer on a tap", "hero": "The question, bold, on the subject's color", "archetype": "headline", "palette": "deep subject color with white ink, pale tint of it for the answer", "type": "default, question bold"}, "hosts": ["raw.githubusercontent.com"], "location": false, "settings": [], "connector": null, "updates": [{"kind": "poll", "origin": "inferred", "minutes": 360}]}
+{
+ "skill": "0c962cd2.f3efc0e6",
+ "harness": "1.1",
+ "name": "Study Flashcards",
+ "prompt": "Make iPhone widget: a flashcard from my study day cards, coloured by subject (MCB, Patho, Research and so on). Tap it to see the answer. Make it better: cards I know come back for review on the schedule of my study dashboard.",
+ "look": {
+  "level": 3,
+  "style": "Subject divider",
+  "idea": "One question now, answer on a tap",
+  "hero": "The question, bold, on the subject's color",
+  "archetype": "headline",
+  "palette": "deep subject color with white ink, pale tint of it for the answer",
+  "type": "default, question bold"
+ },
+ "hosts": [
+  "raw.githubusercontent.com"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 360
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
+}
