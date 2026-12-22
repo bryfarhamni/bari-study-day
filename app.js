@@ -119,6 +119,25 @@ function buildWidget(deck, D, family) {
   return w;
 }
 
+// ----- opens on a question, with the full dashboard one tap away -----
+const QUIZ = `<style>
+body.quiz>*:not(main):not(#toast):not(#quizBar),body.quiz main>*:not(#study),body.quiz #study>*:not(#paneCards),body.quiz #paneCards>*:not(#flash){display:none!important}
+body.quiz main{padding-top:20px}
+#quizBar{text-align:center;padding:16px}
+</style>
+<div id="quizBar"><button id="quizBtn"></button></div>
+<script>(() => {
+  const bar = document.getElementById("quizBar"), btn = document.getElementById("quizBtn");
+  const set = on => {
+    document.body.classList.toggle("quiz", on);
+    btn.textContent = on ? "Full dashboard" : "Just the questions";
+    if (on) { document.getElementById("tabCards").click(); document.body.append(bar); } else document.body.prepend(bar);
+    scrollTo(0, 0);
+  };
+  btn.onclick = () => set(!document.body.classList.contains("quiz"));
+  set(true);
+})()</script>`;
+
 // ----- full dashboard in the app -----
 const sleep = ms => new Promise(r => Timer.schedule(ms, false, r));
 async function openDashboard(deck) {
@@ -134,7 +153,9 @@ async function openDashboard(deck) {
   const safe = o => JSON.stringify(o).replace(/</g, "\\x3c");
   const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
   const wv = new WebView();
-  await wv.loadHTML(html.replace("<head>", "<head>" + inject), "https://bari-study.local/");
+  const page = html.replace("<head>", "<head>" + inject);
+  const end = page.lastIndexOf("</body>");
+  await wv.loadHTML(end < 0 ? page : page.slice(0, end) + QUIZ + page.slice(end), "https://bari-study.local/");
   const save = async () => {
     try {
       const s = await Promise.race([wv.evaluateJavaScript("JSON.stringify(window.__STATE||null)"), sleep(1500).then(() => null)]);
