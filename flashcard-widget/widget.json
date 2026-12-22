@@ -1,5 +1,5 @@
 {
- "skill": "0c962cd2.4423280c",
+ "skill": "0c962cd2.94f7676f",
  "harness": "1.1",
  "name": "Study Flashcards",
  "prompt": "Make iPhone widget: a flashcard from my study day cards, coloured by subject (MCB, Patho, Research and so on). Tap it to see the answer. Make it better: cards I know come back for review on the schedule of my study dashboard. Questions with multiple options, then an explanation of the concept. At the end of a day with a lecture or discussion, the questions are about that.",

@@ -65,7 +65,8 @@ const dayOf = (when, zone) => {
   return dayAt(p.year, p.month, p.day);
 };
 const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
-const streak = (markOf, today) => { if (markOf(today) === false) return 0; let n = 0; for (let day = markOf(today) ? today : today - 1; markOf(day) && n < 3660; day--) n++; return n; };
+// Days studied in a row, `studied(i)`: i days ago. One missed day in 7 does not break it: a lost streak puts people off
+const streakRun = studied => { let n = 0, skip = -7; for (let i = studied(0) ? 0 : 1; i < 3660; i++) { if (studied(i)) n++; else if (studied(i + 1) && i - skip >= 7) skip = i; else break; } return n; };
 const sayIn = n => (n <= 1 ? "tomorrow" : "in " + n + " days");
 const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
 
@@ -84,17 +85,19 @@ const NEW_A_DAY = 8, WAIT = 4;   // "Again" brings a card back after 4 others
 const classCards = (cards, classes, date, time) => {
   const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
   const over = (classes ?? []).filter(c => c && c.date === date && /^\d\d:\d\d$/.test(c.end) && c.end <= time);
-  return [...new Set(over.flatMap(k => {
+  const sets = over.map(k => {
     const all = cards.filter(c => c.sub === k.sub), exact = k.topic ? all.filter(c => same(c.topic, k.topic)) : [];
     return exact.length ? exact : all;
-  }))];
+  });
+  // One card from each class in turn: mixed practice sticks better than one block after the other
+  return [...new Set(Array.from({ length: Math.max(0, ...sets.map(x => x.length)) }, (_, i) => sets.map(x => x[i])).flat().filter(Boolean))];
 };
 const cardsOf = s => s.cards ?? [];
 const progressOf = s => s.progress ?? {};
 const todayOf = ctx => dayOf(ctx.now, ctx.timeZone);
 const nextGap = p => (!p.reps ? 1 : p.reps === 1 ? 3 : Math.max(p.gap + 1, Math.round(p.gap * p.ease)));
 const doneOn = (s, day) => (s.days ?? {})[day] ?? 0;
-const streakOf = ctx => streak(day => doneOn(ctx.state, day) > 0 || undefined, todayOf(ctx));
+const streakOf = ctx => streakRun(i => doneOn(ctx.state, todayOf(ctx) - i) > 0);
 // The cards of today's classes that are over and not answered today
 const localOf = ctx => { const d = new Date(todayOf(ctx) * DAY).toISOString().slice(0, 10), p = {}; for (const { type, value } of formatOf("en-US", { timeZone: ctx.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ctx.now))) p[type] = value; return [d, p.hour + ":" + p.minute]; };
 const fromClass = (ctx, cards) => { const all = progressOf(ctx.state), today = todayOf(ctx); return classCards(cards, ctx.state.classes, ...localOf(ctx)).filter(c => all[c.id]?.day !== today || all[c.id].due <= today); };
@@ -115,6 +118,7 @@ const moreOf = ctx => {
   const all = progressOf(ctx.state), today = todayOf(ctx), cards = cardsOf(ctx.state).filter(c => !ctx.state.focus || c.sub === ctx.state.focus), fresh = cards.filter(c => !all[c.id]);
   return (fresh.length ? fresh : cards.filter(c => all[c.id].due > today).sort((a, b) => all[a.id].due - all[b.id].due)).slice(0, NEW_A_DAY);
 };
+// good: false (missed), true (known) or "guess" (right by luck: comes back tomorrow)
 const answer = (ctx, good) => {
   const s = ctx.state, card = deckOf(ctx)[0]; if (!card) return;
   const today = todayOf(ctx), id = card.id, all = s.progress ??= {}, days = s.days ??= {}, old = all[id], isExtra = s.extra?.day === today && s.extra.ids.includes(id);
@@ -122,6 +126,7 @@ const answer = (ctx, good) => {
   days[today] = (days[today] ?? 0) + 1;
   for (const day of Object.keys(days)) if (+day < today - 366) delete days[day];
   if (!good) Object.assign(p, { gap: 0, reps: 0, ease: Math.max(1.3, p.ease - 0.2), due: today, day: today, wait: days[today] + WAIT });
+  else if (good === "guess") Object.assign(p, { gap: 1, reps: 1, ease: Math.max(1.3, p.ease - 0.1), due: today + 1, day: today, wait: 0 });
   else if (!early) { const gap = nextGap(p); Object.assign(p, { gap, reps: p.reps + 1, due: today + gap, day: today, wait: 0 }); }
   else Object.assign(p, { day: today, wait: 0 });   // practice before the day leaves the schedule as it is
   all[id] = p;
@@ -157,13 +162,14 @@ widget = {
     options(ctx) { ctx.state.open = deckOf(ctx)[0]?.id ?? null; },   // small has the question and the options on 2 pages
     choose(ctx, args) { const s = ctx.state, card = deckOf(ctx)[0]; if (!card) return; s.pick = { id: card.id, i: args.i }; s.open = card.id; s.part = 0; },
     turnPart(ctx) { ctx.state.part += 1; },
-    next(ctx) { const s = ctx.state; if (s.pick) answer(ctx, s.pick.i === 0); },   // counted only here, so a wrong tap can be undone
+    next(ctx) { const s = ctx.state; if (s.pick) answer(ctx, s.pick.i === 0); },
+    guessed(ctx) { const s = ctx.state; if (s.pick) answer(ctx, s.pick.i === 0 && "guess"); },   // counted only here, so a wrong tap can be undone
     undo(ctx) { const s = ctx.state; s.pick = null; s.part = 0; },
     moreCards(ctx) { const s = ctx.state; s.extra = { day: todayOf(ctx), ids: moreOf(ctx).map(c => c.id) }; s.open = null; s.pick = null; },
     focus(ctx, args) { const s = ctx.state; s.focus = !args?.sub || s.focus === args.sub ? null : args.sub; s.open = null; s.pick = null; s.part = 0; },
     async refresh(ctx) { await widget.load(ctx); },
   },
-  leftOut: { small: ["refresh", "focus"], medium: ["refresh", "focus", "options"], large: ["turnPart", "options", "focus"], extraLarge: ["turnPart", "options"] },
+  leftOut: { small: ["refresh", "focus", "guessed"], medium: ["refresh", "focus", "options"], large: ["turnPart", "options", "focus"], extraLarge: ["turnPart", "options"] },
 
   render(ctx) {
     const s = ctx.state, f = ctx.family, small = f === "small", compact = small || f === "medium";
@@ -216,13 +222,13 @@ widget = {
       const go = more ? main(small && !part ? "Why" : "More", "turnPart", { ...(small ? WIDE : {}) }) : main("Next", "next", { ...(small ? WIDE : {}) });
       if (small) return VStack({ ...col, spacing: 4 }, part ? t(parts[part - 1], 13, "regular", { lineLimit: max, ...LEFT, ...swap }) : [HStack({ spacing: 6 }, t(verdict, 15, "bold"), sign(17)), asks ? null : t(card.options[0], 13, "regular", { lineLimit: 3, ...LEFT })], Spacer({ minLength: 0 }), low(go, undo));
       return VStack(col, t(asks ? card.short : card.options[0], 15, "bold", { minScale: 0.88, padding: { bottom: 6 }, ...LEFT }), t(parts[part], 13, "regular", { lineLimit: max, ...LEFT, ...swap }), Spacer({ minLength: 0 }),
-        low(HStack({ spacing: 6, padding: { leading: 4 } }, sign(20), t(verdict, 15, "semibold")), Spacer({ minLength: 0 }), undo, go));
+        low(HStack({ spacing: 6, padding: { leading: 4 } }, sign(20), t(verdict, 15, "semibold")), Spacer({ minLength: 0 }), undo, right && !asks && !more ? quiet("Guessed", "guessed", { padding: { horizontal: 10 } }) : null, go));
     }
 
     const head = HStack({ spacing: 12, height: 44, ...WIDE }, Icon(look.icon, { font: 28, style: "duotone", color: ink }),
       VStack({ align: "leading", spacing: 7, ...LEFT }, t(look.name, 15, "semibold", LEFT), second(fromClass(ctx, [card]).length ? deck.length + " left · from today's class" : deck.length + " left today" + run, 15, { minScale: 0.86, ...LEFT })), f === "extraWide" ? null : refresh);
     const face = (font, lines) => flipped
-      ? [VStack({ align: "leading", spacing: 8, ...LEFT }, HStack({ spacing: 6 }, t(verdict, 15, "semibold"), sign(17)), asks ? null : t(card.options[0], 20, "bold", { lineLimit: 2, ...LEFT }), t(card.why, 15, "regular", { lineLimit: 10, minScale: 0.87, ...LEFT, padding: { top: 4 }, ...swap })), Spacer({ minLength: 8 }), low(undo, main("Next question", "next", { ...WIDE, height: 40 }))]
+      ? [VStack({ align: "leading", spacing: 8, ...LEFT }, HStack({ spacing: 6 }, t(verdict, 15, "semibold"), sign(17)), asks ? null : t(card.options[0], 20, "bold", { lineLimit: 2, ...LEFT }), t(card.why, 15, "regular", { lineLimit: 10, minScale: 0.87, ...LEFT, padding: { top: 4 }, ...swap })), Spacer({ minLength: 8 }), low(undo, right && !asks ? quiet("I guessed", "guessed", { height: 40 }) : null, main(right && !asks ? "Next" : "Next question", "next", { ...WIDE, height: 40 }))]
       : [t(card.q, font, "bold", { lineLimit: lines, minScale: 0.86, accentable: true, ...LEFT, ...swap }), Spacer({ minLength: 8 }), VStack({ spacing: 8, margin: { horizontal: -4, bottom: f === "extraLarge" ? 0 : -4 }, ...WIDE }, options.map(o => option(o, 38)))];
     if (f === "large") return VStack(col, head, gap(10), face(wrap(card.q, 20, 302).length > 3 ? 17 : 20, 4));
 

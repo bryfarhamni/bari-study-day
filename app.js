@@ -49,18 +49,21 @@ const today = () => dstr(new Date());
 const classCards = (cards, classes, date, time) => {
   const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
   const over = (classes ?? []).filter(c => c && c.date === date && /^\d\d:\d\d$/.test(c.end) && c.end <= time);
-  return [...new Set(over.flatMap(k => {
+  const sets = over.map(k => {
     const all = cards.filter(c => c.sub === k.sub), exact = k.topic ? all.filter(c => same(c.topic, k.topic)) : [];
     return exact.length ? exact : all;
-  }))];
+  });
+  // One card from each class in turn: mixed practice sticks better than one block after the other
+  return [...new Set(Array.from({ length: Math.max(0, ...sets.map(x => x.length)) }, (_, i) => sets.map(x => x[i])).flat().filter(Boolean))];
 };
 const clock = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 
 // ----- read progress saved by the dashboard -----
+// Days studied in a row, `studied(i)`: i days ago. One missed day in 7 does not break it: a lost streak puts people off
+const streakRun = studied => { let n = 0, skip = -7; for (let i = studied(0) ? 0 : 1; i < 3660; i++) { if (studied(i)) n++; else if (studied(i + 1) && i - skip >= 7) skip = i; else break; } return n; };
 function summary(D, deck, classes) {
   const log = D.log || {}, days = log.days || {}, t = today();
-  let s = 0, d = days[t] ? t : addDays(t, -1);
-  while (days[d]) { s++; d = addDays(d, -1); }
+  const s = streakRun(i => days[addDays(t, -i)]);
   const cards = [...(deck ? deck.cards : []), ...Object.keys(D).filter(k => k.startsWith("u_")).map(k => D[k])];
   const p = id => D["p_" + id];
   const due = cards.filter(c => p(c.id) && p(c.id).due <= t).sort((a, b) => (p(a.id).due < p(b.id).due ? -1 : 1));
@@ -157,13 +160,18 @@ const quizCode = () => `;(() => {
   const seen = () => (D.cls && D.cls.day === today() ? D.cls.ids : []), clock = () => new Date().toTimeString().slice(0, 5);
   const lesson = () => classCards(allCards().map(c => ({ ...c, topic: c.topic || topics.get(c.id) || c.lec })), window.__CLASSES, today(), clock()).map(c => c.id).filter(id => !seen().includes(id));
   const usual = queueIds, rate = grade;
-  queueIds = () => [...new Set([...lesson(), ...usual()])];
+  // A missed card waits for 3 others, so that it is recalled again and not just repeated
+  const missed = new Map(); let turns = 0;
+  queueIds = () => { const ids = [...new Set([...lesson(), ...usual()])], waits = id => missed.has(id) && turns - missed.get(id) < 3; return [...ids.filter(id => !waits(id)), ...ids.filter(waits)]; };
+  const streakRun = ${streakRun.toString()};
+  streak = () => streakRun(i => log().days[addDays(today(), -i)]);
   grade = g => {
     const id = cur, old = prog(id), early = old && old.due > today(), first = lesson().includes(id);
     if (first) put("cls", { day: today(), ids: [...seen(), id] });
-    order = null; pick = null;
+    order = null; pick = null; turns++;
+    if (g) missed.delete(id); else missed.set(id, turns);
     rate(g);
-    if (early && g) put("p_" + id, old);
+    if (early && g === 2) put("p_" + id, old);
   };
   // Multiple choice: 4 options, then the concept behind the question. A card with no options keeps the old way
   const deck = new Map((window.__CARDS || []).map(c => [c.id, c])), usualStudy = renderStudy, flash = document.getElementById("flash");
@@ -174,19 +182,21 @@ const quizCode = () => `;(() => {
     if (order?.id !== cur) {
       const list = c.options.map((text, i) => ({ text, i }));
       for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-      order = { id: cur, list }; pick = null;
+      order = { id: cur, list, open: false }; pick = null;
+      const mine = order; setTimeout(() => { if (order === mine && !mine.open) { mine.open = true; renderStudy(); } }, 3000);   // a moment to recall it first
     }
     const done = pick?.id === cur, right = done && pick.i === 0, today = lesson().includes(cur);
     const pips = flash.querySelector(".pips")?.outerHTML || "";
     flash.innerHTML = pips + '<div class="row">' + tag(c.sub) + '<span class="note" style="margin:0">' + (today ? "From today's class" : prog(cur) ? "Review" : "New card") + '</span></div>'
-      + '<div class="q">' + esc(c.q) + '</div><div class="opts">'
-      + order.list.map(o => '<button data-o="' + o.i + '"' + (done ? ' disabled style="opacity:1" class="' + (o.i === 0 ? "yes" : o.i === pick.i ? "no" : "") + '"' : "") + '>' + (done && o.i === 0 ? "✓ " : done && o.i === pick.i ? "✗ " : "") + esc(o.text) + '</button>').join("") + '</div>'
+      + '<div class="q">' + esc(c.q) + '</div>' + (!order.open ? '<p class="note" style="margin:0">Answer it in your head first.</p><div class="row"><button class="ghost" data-open>Show options</button></div>' : '<div class="opts">'
+      + order.list.map(o => '<button data-o="' + o.i + '"' + (done ? ' disabled style="opacity:1" class="' + (o.i === 0 ? "yes" : o.i === pick.i ? "no" : "") + '"' : "") + '>' + (done && o.i === 0 ? "✓ " : done && o.i === pick.i ? "✗ " : "") + esc(o.text) + '</button>').join("") + '</div>')
       + (done ? '<div class="a" aria-live="polite"><h4>' + (right ? "Right" : "Not quite") + '</h4>' + esc(c.a) + '</div>' + (c.concept ? '<div class="a"><h4>The concept</h4>' + esc(c.concept) + '</div>' : "")
-        + '<div class="row"><button class="hot" data-g="' + (right ? 2 : 0) + '">Next question</button><button class="ghost" data-undo>Undo</button></div>' : "");
+        + '<div class="row"><button class="hot" data-g="' + (right ? 2 : 0) + '">Next question</button>' + (right ? '<button class="ghost" data-g="1">I guessed</button>' : "") + '<button class="ghost" data-undo>Undo</button></div>' : "");
   };
   flash.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.o !== undefined && !b.disabled) { pick = { id: cur, i: +b.dataset.o }; shown = true; renderStudy(); }
+    else if (b.dataset.open !== undefined) { order.open = true; renderStudy(); }
     else if (b.dataset.undo !== undefined) { pick = null; shown = false; renderStudy(); }
   });
   cur = null; renderStudy(); renderHead();
