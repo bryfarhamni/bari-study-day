@@ -9,6 +9,9 @@ const PAPER = Color.dynamic(new Color("#FFFFFF"), new Color("#131519"));
 const INK = Color.dynamic(new Color("#16181D"), new Color("#F2F3F5"));
 const GRAY = Color.dynamic(new Color("#5B6170"), new Color("#A7ADBA"));
 const HUES = { mcb: ["#6438D6", "#B5A0FF"], path: ["#C42847", "#FF8FA3"], rsch: ["#1D5FD6", "#86B2FF"], disa: ["#B04E00", "#FFAA5C"], eco: ["#0B7A55", "#5FD3A6"], sport: ["#0B7488", "#62CBDF"] };
+// The six colors of the dashboard, each with its pair for light and dark mode. A subject that was recolored there keeps its color everywhere
+const TONES = { "#8b5cf6": HUES.mcb, "#e03b5a": HUES.path, "#1d5fd6": HUES.rsch, "#e07b00": HUES.disa, "#0f9d6e": HUES.eco, "#0e9fb5": HUES.sport };
+const recolor = D => { for (const x of (D.subjects && D.subjects.list) || []) if (TONES[x.color]) HUES[x.id] = TONES[x.color]; };
 const NAMES = { mcb: "MCB", path: "Patho", rsch: "Research", disa: "Disaster", eco: "Ecology", sport: "Sports" };
 
 const FIRE = Color.dynamic(new Color("#D9480F"), new Color("#FF9A4D"));
@@ -159,6 +162,7 @@ function addText(stack, text, font, color, lines = 1) {
   return t;
 }
 function buildWidget(deck, D, family, classes, players = []) {
+  recolor(D);
   const S = summary(D, deck, classes), w = new ListWidget();
   w.backgroundColor = PAPER;
   w.setPadding(16, 16, 16, 16);
@@ -304,6 +308,105 @@ body.quiz #quizBar{max-width:600px}
 .sheet .acts{position:sticky;bottom:0;display:flex;gap:8px;margin-top:20px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .sheet .acts button{min-height:50px}.sheet .acts .hot{flex:1;background:var(--hue);color:var(--on)}.sheet .acts .plain{background:none;padding:10px 12px}
 .burst,.party svg{display:none!important}.party{text-align:left;padding:12px 0}.party .big{font-size:32px;font-weight:700!important}.party+p{text-align:left!important}
+</style>`;
+// The rest of the dashboard, in the look of the cards: --hue is the color of Sel and of the subject at hand
+const DASH = `<style>
+:root{--blue:var(--hue);--pink:var(--hue);--fire:light-dark(#d9480f,#ff9a4d)}
+[data-sub],.tag,.erow,.sub tr{--ring:var(--hue)}
+h2{font-size:22px;letter-spacing:-.01em}.hd{margin-bottom:8px}
+input,select,textarea{background:none;border:1px solid var(--line)}select{background:var(--bg)}
+input::placeholder,textarea::placeholder{color:var(--mute);opacity:1}
+button.ghost{border:1px solid var(--line);min-height:40px;padding:8px 14px;font-size:15px}
+button.x{color:var(--mute);font-weight:500}.sheet .ghost{min-height:46px;font-size:16px}
+main{gap:44px 48px}.box{padding-top:26px}section.wrap{padding-top:22px;padding-bottom:22px}
+.dot{width:12px;height:12px;margin-right:9px}.note{font-size:15px}
+/* top: Sel, the day, ten circles for today, the streak */
+.band .wrap{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:14px;align-items:center}
+.band .wrap>.stats,.band .wrap>.now{grid-column:1/-1}
+#dashSel{grid-row:1/3;grid-column:1}#dashSel svg{display:block;width:76px;height:76px;overflow:visible}
+.band .date{grid-column:2;align-self:end;font-size:15px}.band h1{grid-column:2;align-self:start;font-size:26px;letter-spacing:-.01em;margin:2px 0 0}
+.stats{display:block;margin:22px 0 24px}
+.dayline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dayline .cups{display:flex;gap:7px}.dayline .cups i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--hue)}.dayline .cups i.d{background:var(--hue)}
+.stats .fire{font-size:17px}.stats .fire svg,.big .fire svg{flex:none}
+.stats p{margin:8px 0 0;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.now{gap:18px 48px;padding-top:20px}.now .lbl{color:var(--hue)!important;font-weight:600;font-size:15px}
+.now h3{font-size:26px;letter-spacing:-.01em;line-height:1.2;margin:4px 0 6px;text-wrap:pretty}.now .meta{font-size:16px}
+.bar{height:6px;margin:14px 0 12px}
+.go{border:0!important;padding:0!important}.go p{display:none}
+.go button,.go button.hot{text-align:center;min-height:50px}.go button:not(.hot){background:none;color:var(--mute);font-weight:500;min-height:44px}
+/* plan */
+.plan li{grid-template-columns:13px 92px minmax(0,1fr)!important;gap:12px;padding:13px 0;font-size:17px;line-height:1.35;align-items:baseline}
+.plan li::before{content:"";width:13px;height:13px;border-radius:50%;border:1.5px solid var(--hue);align-self:start;margin-top:5px}
+.plan .t{font-size:15px;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+.plan li.on{background:none;border-radius:0;padding:13px 0;border-color:var(--line);font-weight:700}.plan li.on::before{background:var(--hue)}.plan li.on .t{color:var(--hue);font-weight:600}
+.plan li.past{opacity:1;color:var(--mute)}.plan li.past::before{border-color:var(--line);background:var(--line)}
+.plan li:has(>.note){display:block;border:0}.plan li:has(>.note)::before,.plan li:has(>.note)>span:empty{display:none}
+.plan.edit li{display:block}.plan.edit li::before{display:none}
+.plan.edit .erow{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px}.plan.edit .erow input,.plan.edit .erow select{width:100%}
+.plan.edit .erow .ti,.plan.edit .erow select{grid-column:1/-1}.plan.edit .erow .ti{grid-row:2}.plan.edit .erow select{grid-row:3}.plan.edit .erow .x{grid-row:1;grid-column:3}
+/* tasks */
+form.add{gap:8px;margin-bottom:6px}form.add .tx{flex:1 1 100%}form.add select{flex:1 1 110px}form.add input[type=time]{flex:0 1 116px;width:auto}
+.tasks li{gap:0;padding:7px 0}
+.tasks input[type=checkbox]{appearance:none;-webkit-appearance:none;order:1;width:32px;height:32px;padding:0;margin:6px 12px 6px 0;border:1.5px solid var(--hue);border-radius:50%;display:grid;place-items:center}
+.tasks input[type=checkbox]:checked{background:var(--hue)}.tasks input[type=checkbox]:checked::after{content:"✓";color:var(--on);font-size:15px;font-weight:700;line-height:1}
+.tasks .tx{order:1;flex:1 1 calc(100% - 100px);font-size:17px;padding:6px 0}
+.tasks .x{order:2;flex:none}.tasks li::after{content:"";order:3;flex:0 0 44px}
+.tasks .when,.tasks .tag{order:4;margin:-8px 12px 8px 0;font-size:15px;font-weight:400}
+.tag{color:var(--hue);font-size:15px;font-weight:600}.tasks .tag{font-weight:600}
+/* tabs and subjects to pick */
+.tabs{gap:24px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button,.tabs button.sel{background:none;border-radius:0;padding:8px 0;color:var(--mute);font-size:17px;font-weight:600;margin-bottom:-1px}
+.tabs button.sel{color:var(--ink);font-weight:700;box-shadow:inset 0 -2.5px var(--ink)}
+.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:0 -18px 20px;padding:0 18px}.chips::-webkit-scrollbar{display:none}
+.chips button,.chips button.sel{flex:none;border:1.5px solid var(--hue);color:var(--hue);background:none;border-radius:99px;min-height:40px;padding:6px 15px;font-size:15px}
+.chips button.sel{background:var(--hue);color:var(--on)}
+summary{font-size:17px;font-weight:600;list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0}summary::-webkit-details-marker{display:none}
+summary::before{content:"+";flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--hue);color:var(--hue);display:grid;place-items:center;font-size:18px;font-weight:500;line-height:1}details[open] summary::before{content:"–"}
+#study details{margin-top:24px}
+.pips{gap:7px}.pips i{flex:none;width:13px;height:13px;border-radius:50%;background:none;border:1.5px solid var(--hue)}.pips i.d{background:var(--hue)}
+.flash .q{font-weight:700}.flash:not(.sheet) .q{font-size:26px;line-height:1.22;letter-spacing:-.01em}.flash .a{border-top:1px solid var(--line)}.grades button{min-height:56px;font-size:16px}.grades small{font-size:14px;font-weight:400}
+/* lesson path */
+.path{padding:0;border-top:1px solid var(--line)}
+.node{margin:0!important;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:13px 0;border-bottom:1px solid var(--line);position:relative}
+.node .ball,.node .ball.make,.node .ball.ready{width:44px;height:44px;border:1.5px solid var(--hue);color:var(--hue);font-size:17px;font-weight:600;background:none;opacity:1}
+.node .ball.done{background:var(--hue);border-color:var(--hue);color:var(--on)}.node .ball.make{border-color:var(--line);color:var(--mute)}
+.node .ball::after{content:"";position:absolute;inset:0}
+.node b{font-size:17px;line-height:1.3}.node span{font-size:15px;font-weight:400}.node.next span{color:var(--hue);font-weight:600}
+/* one lesson */
+.lview h3{font-size:26px;letter-spacing:-.01em;line-height:1.2;margin:6px 0 16px;text-wrap:pretty}
+figure{background:none;border-radius:0;border:solid var(--line);border-width:1px 0;padding:14px 0;margin-bottom:18px}@media(max-width:640px){figure{margin:0 -18px 18px;padding:14px 6px}figure:has(.flow){padding:14px 18px}}
+.dg{--blue:light-dark(#1d5fd6,#86b2ff);--pink:light-dark(#c42847,#ff8fa3)}.dg :is(.fb,.fp)+.w{fill:var(--on)}.dg .now .fs,.dg .fs.now{stroke:var(--hue)}
+.flow span{border:1.5px solid var(--line);background:none;font-weight:600;font-size:15px}.flow span.now{border-color:var(--hue);color:var(--hue)}
+.sdots{gap:7px;margin-bottom:14px}.sdots i{width:13px;height:13px;border-radius:50%;background:none;border:1.5px solid var(--hue)}.sdots i.d{background:var(--hue)}
+.steptx{font-weight:500;line-height:1.5;min-height:0}
+.lview .row button{min-height:50px;font-size:16px}.lview .row .hot{order:-1;flex:1;background:var(--hue);color:var(--on)}.lview .row .ghost{padding-left:0;border:0;color:var(--mute);font-weight:500}.lview .row .ghost:disabled{display:none}
+.lview>p[style]{counter-reset:opt;font-size:20px;line-height:1.3;font-weight:700!important;margin:26px 0 12px!important}
+.lview .opt{counter-increment:opt;display:flex;align-items:center;gap:14px;min-height:58px;margin:0;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;font-size:17px;font-weight:400;line-height:1.3;opacity:1}
+.lview .opt::before{content:counter(opt,upper-alpha);flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--hue);color:var(--hue);font-size:14px;font-weight:600}
+.lview .opt:disabled{color:var(--mute)}.lview .opt:disabled::before{border-color:var(--line);color:var(--mute)}
+.lview .opt.right,.lview .opt.wrong{color:var(--ink);font-weight:600}
+.lview .opt.right::before{content:"✓";background:var(--ok);border-color:var(--ok);color:var(--on)}.lview .opt.wrong::before{content:"✕";background:var(--no);border-color:var(--no);color:var(--on)}
+.why{font-size:17px;line-height:1.5}.lview .why{border-top:1px solid var(--line);padding-top:14px}
+/* progress */
+.big{font-size:34px;letter-spacing:-.01em}.big .fire{gap:8px}.big .fire svg{width:28px;height:32px}.big small{font-size:17px;letter-spacing:0}
+#pWeek{margin-top:10px}#pStreak{margin-top:16px}.days{gap:6px;margin-top:20px}.days i{border-radius:4px;background:color-mix(in srgb,var(--hue) 42%,transparent)}.days div.t i{background:var(--hue)}.days div i[style="height:0%"]{background:var(--line)}
+.days span{font-size:12px;font-weight:400}.days div.t span{color:var(--hue);font-weight:700}
+table.sub,.sub tbody{display:block}.sub thead{position:absolute;left:-9999px}
+.sub tr{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:baseline;padding:13px 0;border-top:1px solid var(--line)}
+.sub td{border:0;padding:0;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}.sub td:first-child{font-size:17px;font-weight:600;color:var(--ink)}
+.sub td:first-child,.sub td:nth-child(2){grid-column:1/-1}.sub td:nth-child(2) span{font-size:15px!important}
+.sub td:nth-child(3)::after{content:" recalled"}.sub td:nth-child(4)::after{content:" lessons"}
+.mini{height:6px}.mini i{background:var(--hue);border-radius:5px}
+/* subjects */
+.subs{gap:0;border-top:1px solid var(--line)}.subs .erow{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:0;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.subs .erow input{border:0;border-radius:0;padding:6px 0;font-size:17px;font-weight:600}.subs .erow .x{grid-row:1;grid-column:2}
+.sw{gap:12px;padding-left:3px}.sw button{width:28px;height:28px;min-height:28px;border:0!important;border-radius:50%;position:relative}.sw button::after{content:"";position:absolute;inset:-7px -6px}
+.sw button.sel{outline:2px solid var(--ink);outline-offset:3px}
+footer{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+#quizBar{padding-top:14px}#quizBar #quizBtn{color:var(--ink);font-weight:600}body.quiz #quizBar #quizBtn{color:var(--mute);font-weight:500}
+@media(min-width:641px){.now{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+@media(min-width:901px){.chips{flex-wrap:wrap;margin:0 0 20px;padding:0}}
 </style>`;
 const QUIZ_BAR = `<div id="quizBar"><button id="quizBtn"></button><button id="boardBtn">Leaderboard</button></div>
 `;
@@ -456,7 +559,52 @@ const quizCode = () => `;(() => {
       const { url, g, id } = D.friends; put("leaving", { url, g, id }); del("friends"); players = []; renderStudy();
     } else if (b.dataset.back !== undefined) { board = false; renderStudy(); }
   });
-  cur = null; renderStudy(); renderHead();
+  // THE REST OF THE DASHBOARD in the look of the cards. Each part draws itself as before, then gets its colors and its circles.
+  // The page is a separate file: if a part of it is ever missing, the cards and the game still work
+  cur = null;
+  try {
+  const TONES = ${JSON.stringify(TONES)}, pairOf = c => TONES[String(c).toLowerCase()];
+  const tone = c => { const t = pairOf(c); return t ? "light-dark(" + t[0] + "," + t[1] + ")" : c; };
+  const toneOf = id => (subj(id) ? tone(subj(id).color) : "var(--ink)");
+  const css = document.createElement("style"); document.head.append(css);
+  const colors = () => {
+    for (const x of subjects()) if (pairOf(x.color)) HUES[x.id] = pairOf(x.color);
+    const text = subjects().map(x => ["sub", "f", "ps"].map(a => "[data-" + a + '="' + CSS.escape(x.id) + '"]').join() + "{--hue:" + tone(x.color) + "}").join("");
+    if (css.textContent !== text) css.textContent = text;
+  };
+  const dots = el => el.querySelectorAll(".dot").forEach(x => { x.style.background = tone(hexOf(x.style.background)); });
+  const hexOf = c => { const m = c.startsWith("rgb") && c.replace("rgb(", "").replace(")", "").split(",").map(Number); return m ? "#" + m.map(v => v.toString(16).padStart(2, "0")).join("") : c; };
+  const after = (draw, more) => (...a) => { draw(...a); more(); };
+  const tags = el => el.querySelectorAll(".tag .dot").forEach(x => { x.parentNode.style.setProperty("--hue", tone(hexOf(x.style.background))); x.remove(); });
+  const face = document.createElement("div"); face.id = "dashSel"; document.getElementById("date").before(face);
+  renderHead = after(renderHead, () => {
+    colors();
+    const l = log(), t = today(), n = Math.min(SESSION, l.days[t] || 0), ts = openTasks(), sub = (cardById(cur) || cardById(queueIds()[0]) || {}).sub;
+    document.documentElement.dataset.sub = sub || "eco";
+    face.innerHTML = sel(n >= SESSION ? "cheer" : !n && new Date().getHours() >= 18 ? "worry" : "happy", sub);
+    document.getElementById("stats").innerHTML = '<div class="dayline"><span class="cups" role="img" aria-label="' + n + ' of ' + SESSION + ' cards today">' + Array.from({ length: SESSION }, (_, i) => '<i class="' + (i < n ? "d" : "") + '"></i>').join("") + '</span>' + fire() + '</div>'
+      + '<p>' + n + ' of ' + SESSION + ' today, ' + (l.xp || 0) + ' XP' + (ts.length ? ", " + ts.filter(x => x.done).length + " of " + ts.length + " tasks" : "") + '</p>';
+    document.querySelectorAll("#now .meta").forEach(x => x.style.removeProperty("color"));
+  });
+  renderPlan = after(renderPlan, () => dots(document.getElementById("plan")));
+  renderTasks = after(renderTasks, () => document.querySelectorAll("#tasks li[data-id]").forEach(li => { li.style.setProperty("--hue", toneOf((D["t_" + li.dataset.id] || {}).sub)); tags(li); }));
+  const area = document.getElementById("lessonArea");
+  renderPath = after(renderPath, () => {
+    area.dataset.sub = pathSub;
+    const text = area.querySelector(".path") && area.querySelector(".note"), nodes = [...area.querySelectorAll(".node")];
+    if (text) text.textContent = "One stop per lecture. Filled circles are done." + (area.querySelector(".make") ? " Gray ones have no lesson yet." : "");
+    nodes.forEach((x, i) => { const b = x.querySelector(".ball"); if (b.textContent === "★") { b.textContent = i + 1; x.classList.add("next"); const s = x.querySelector("span"); s.textContent = "Up next, " + s.textContent; } });
+  });
+  renderLessons = after(renderLessons, () => { if (openL) area.dataset.sub = (allLessons().find(x => x.id === openL) || {}).sub || ""; tags(area); });
+  renderStudy = after(renderStudy, () => tags(flash));
+  renderProgress = after(renderProgress, () => {
+    document.getElementById("pStreak").innerHTML = fire() + " <small>in a row</small>";
+    document.querySelectorAll("#pSubs tr").forEach((x, i) => { if (subjects()[i]) x.style.setProperty("--hue", tone(subjects()[i].color)); });
+    dots(document.getElementById("pSubs"));
+  });
+  renderSubs = after(renderSubs, () => { colors(); document.querySelectorAll(".sw button").forEach(b => { b.style.background = tone(b.dataset.c); }); });
+  renderAll();
+  } catch (e) { console.log(e); renderStudy(); renderHead(); }
   const bar = document.getElementById("quizBar"), btn = document.getElementById("quizBtn");
   const set = on => {
     document.body.classList.toggle("quiz", on);
@@ -488,10 +636,11 @@ async function openDashboard(deck, classes, guest) {
     return;
   }
   if (guest) html = html.split("+', Bari'").join("").replace(">Hi Bari<", ">Hi<").replace("Bari's study day", "Your study day");   // a friend's phone
+  recolor(loadState());
   const safe = o => JSON.stringify(o).replace(/</g, "\\x3c");
   const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CLASSES=" + safe(classes) + ";window.__FRIENDS=" + safe(savedFriends()) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
   const wv = new WebView();
-  await wv.loadHTML(withQuiz(html).replace("<head>", () => "<head>" + inject).replace("</head>", () => LOOK + "</head>"), "https://bari-study.local/");
+  await wv.loadHTML(withQuiz(html).replace("<head>", () => "<head>" + inject).replace("</head>", () => LOOK + DASH + "</head>"), "https://bari-study.local/");
   const ask = code => Promise.race([wv.evaluateJavaScript(code), sleep(1500).then(() => null)]);
   const save = async () => {
     try {
