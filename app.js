@@ -1,5 +1,5 @@
 // STUDY_APP v1: Bari's study day for Scriptable. Loaded by the "Study Cards" loader script.
-// Widget: the next question and the cards of the day. Tap: the full study dashboard, saved on this phone.
+// Widget: the next question, the day streak and Sel the cell. Tap: a round of 10 cards with 3 lives, a leaderboard of your best rounds, and the full study dashboard, saved on this phone.
 const BASE = "https://gist.githubusercontent.com/bryfarhamni/398641246ca73a904856bc5a40d5c13e/raw/";
 const REPO = "https://raw.githubusercontent.com/bryfarhamni/bari-study-day/main/";
 const GOAL = 10, NEWMAX = 8;
@@ -10,6 +10,54 @@ const INK = Color.dynamic(new Color("#16181D"), new Color("#F2F3F5"));
 const GRAY = Color.dynamic(new Color("#5B6170"), new Color("#A7ADBA"));
 const HUES = { mcb: ["#6438D6", "#B5A0FF"], path: ["#C42847", "#FF8FA3"], rsch: ["#1D5FD6", "#86B2FF"], disa: ["#B04E00", "#FFAA5C"], eco: ["#0B7A55", "#5FD3A6"], sport: ["#0B7488", "#62CBDF"] };
 const NAMES = { mcb: "MCB", path: "Patho", rsch: "Research", disa: "Disaster", eco: "Ecology", sport: "Sports" };
+
+const FIRE = Color.dynamic(new Color("#D9480F"), new Color("#FF9A4D"));
+const LIVES = 3;
+
+// Sel, the mascot: a small cell with a nucleus and three cilia. Drawn in a 100 x 100 box, as one list of shapes for the widget and the app
+// d: M move, L line, C curve, E ellipse (center, radii), Z close. fill and line name a color: body, deep, ink or white
+// moods: happy, cheer, sad, worry, sleep
+const selShapes = mood => {
+  const cheer = mood === "cheer", sleep = mood === "sleep", low = mood === "sad" || mood === "worry", out = [];
+  const stroke = (line, w, ...d) => out.push({ d, line, w }), fill = (color, ...d) => out.push({ d, fill: color });
+  stroke("body", 6, ["M", 37, 20], ["C", 35, 13, 32, 9, 28, 7]); stroke("body", 6, ["M", 50, 18], ["L", 50, 5]); stroke("body", 6, ["M", 63, 20], ["C", 65, 13, 68, 9, 72, 7]);
+  fill("body", ["E", 28, 7, 4, 4]); fill("body", ["E", 50, 5, 4, 4]); fill("body", ["E", 72, 7, 4, 4]);
+  const hand = cheer ? [6, 30] : low ? [9, 74] : [6, 62];
+  for (const side of [x => x, x => 100 - x]) { stroke("body", 8, ["M", side(20), 54], ["L", side(hand[0]), hand[1]]); fill("body", ["E", side(hand[0]), hand[1], 5.5, 5.5]); }
+  fill("body", ["M", 50, 15], ["C", 74, 15, 88, 32, 88, 55], ["C", 88, 78, 82, 96, 68, 96], ["C", 60, 96, 59, 90, 50, 90], ["C", 41, 90, 40, 96, 32, 96], ["C", 18, 96, 12, 78, 12, 55], ["C", 12, 32, 26, 15, 50, 15], ["Z"]);
+  fill("deep", ["E", 68, 77, 9, 8]); fill("body", ["E", 65, 75, 2.6, 2.6]); fill("deep", ["E", 26, 72, 3, 3]); fill("deep", ["E", 33, 81, 2, 2]);
+  for (const x of [36, 64]) {
+    if (cheer) stroke("ink", 4, ["M", x - 7, 49], ["C", x - 4, 40, x + 4, 40, x + 7, 49]);
+    else if (sleep) stroke("ink", 4, ["M", x - 7, 45], ["C", x - 4, 50, x + 4, 50, x + 7, 45]);
+    else { fill("ink", ["E", x, 45, 6, mood === "worry" ? 7.5 : 6.5]); fill("white", ["E", x + 2, 42.5, 2.2, 2.2]); }
+  }
+  if (low) { stroke("ink", 3.5, ["M", 27, 35], ["L", 39, 31]); stroke("ink", 3.5, ["M", 73, 35], ["L", 61, 31]); }
+  if (cheer) fill("ink", ["M", 40, 57], ["C", 43, 72, 57, 72, 60, 57], ["Z"]);
+  else if (sleep) fill("ink", ["E", 50, 61, 4, 3.5]);
+  else if (low) stroke("ink", 4, ["M", 42, 65], ["C", 45, 58, 55, 58, 58, 65]);
+  else stroke("ink", 4, ["M", 41, 58], ["C", 44, 66, 56, 66, 59, 58]);
+  return out;
+};
+const deeper = hex => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.68).toString(16).padStart(2, "0")).join("");
+function selImage(mood, hex, size) {
+  const ctx = new DrawContext(), k = size / 100, P = (x, y) => new Point(x * k, y * k);
+  ctx.size = new Size(size, size); ctx.opaque = false; ctx.respectScreenScale = true;
+  const colors = { body: new Color(hex), deep: new Color(deeper(hex)), ink: new Color("#16181D"), white: new Color("#FFFFFF") };
+  for (const shape of selShapes(mood)) {
+    const path = new Path();
+    for (const [c, ...v] of shape.d) {
+      if (c === "M") path.move(P(v[0], v[1]));
+      else if (c === "L") path.addLine(P(v[0], v[1]));
+      else if (c === "C") path.addCurve(P(v[4], v[5]), P(v[0], v[1]), P(v[2], v[3]));
+      else if (c === "E") path.addEllipse(new Rect((v[0] - v[2]) * k, (v[1] - v[3]) * k, v[2] * 2 * k, v[3] * 2 * k));
+      else path.closeSubpath();
+    }
+    ctx.addPath(path);
+    if (shape.fill) { ctx.setFillColor(colors[shape.fill]); ctx.fillPath(); }
+    else { ctx.setStrokeColor(colors[shape.line]); ctx.setLineWidth(shape.w * k); ctx.strokePath(); }
+  }
+  return ctx.getImage();
+}
 
 const fm = FileManager.local();
 const dir = fm.joinPath(fm.documentsDirectory(), "bari-study-cards");
@@ -72,7 +120,7 @@ function summary(D, deck, classes) {
   const doneToday = days[t] || 0;
   const seen = D.cls && D.cls.day === t ? D.cls.ids : [];
   const lesson = classCards(cards, classes, t, clock()).filter(c => !seen.includes(c.id));
-  return { streak: s, doneToday, xp: log.xp || 0, queue: [...new Set([...lesson, ...due, ...fresh])] };
+  return { streak: s, doneToday, xp: log.xp || 0, best: (D.game && D.game.best) || [], queue: [...new Set([...lesson, ...due, ...fresh])] };
 }
 const subName = (deck, c) => NAMES[c.sub] || (deck && deck.subjects && deck.subjects[c.sub] ? deck.subjects[c.sub].name : "Your card");
 const subColor = c => { const [light, dark] = HUES[c.sub] || ["#16181D", "#F2F3F5"]; return Color.dynamic(new Color(light), new Color(dark)); };
@@ -88,37 +136,66 @@ function buildWidget(deck, D, family, classes) {
   w.backgroundColor = PAPER;
   w.setPadding(16, 16, 16, 16);
   w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);   // so a class that has ended shows within about half an hour
-  const done = Math.min(S.doneToday, GOAL), finished = S.doneToday >= GOAL || !S.queue.length, streak = S.streak > 1 ? S.streak + " day streak" : "";
+  const done = Math.min(S.doneToday, GOAL), finished = S.doneToday >= GOAL || !S.queue.length, streak = S.streak + " day streak", best = S.best.length ? S.best[0].s : 0;
   if (family && family.startsWith("accessory")) {
     const line = done + " of " + GOAL + " cards";
-    if (family === "accessoryInline") { w.addText(line + (streak ? " · " + streak : "")); return w; }
-    addText(w, finished ? "Done for today" : subName(deck, S.queue[0]), Font.semiboldSystemFont(14), Color.white());
+    if (family === "accessoryInline") { w.addText(line + " · " + streak); return w; }
+    if (family === "accessoryCircular") {
+      const n = addText(w, S.streak, Font.boldSystemFont(24), Color.white()); n.centerAlignText();
+      const label = addText(w, S.streak === 1 ? "day" : "days", Font.systemFont(11), Color.white()); label.centerAlignText();
+      return w;
+    }
+    addText(w, (finished ? "Done" : subName(deck, S.queue[0])) + " · " + S.streak + (S.streak === 1 ? " day" : " days"), Font.semiboldSystemFont(14), Color.white());
     addText(w, finished ? line : S.queue[0].short || S.queue[0].q, Font.systemFont(14), Color.white(), 2);
     return w;
   }
-  const small = family === "small", big = family === "large" || family === "extraLarge", c = finished ? null : S.queue[0], hue = c ? subColor(c) : INK;
+  const small = !family || family === "small", big = family === "large" || family === "extraLarge", c = finished ? null : S.queue[0], hue = c ? subColor(c) : INK;
   const top = w.addStack();
+  top.centerAlignContent();
   addText(top, c ? subName(deck, c) : "Study cards", Font.semiboldSystemFont(13), hue);
   top.addSpacer();
-  if (!small && streak) addText(top, streak, Font.systemFont(13), GRAY);
+  // The streak number, always in view. The flame is lit once a card is answered today
+  const lit = S.doneToday > 0 ? FIRE : GRAY, flame = top.addImage(SFSymbol.named("flame.fill").image);
+  flame.imageSize = new Size(13, 14); flame.tintColor = lit;
+  top.addSpacer(3);
+  addText(top, small ? S.streak : streak, Font.boldSystemFont(small ? 15 : 13), lit);
   w.addSpacer(4);
-  if (c) addText(w, big ? c.q : c.short || c.q, Font.boldSystemFont(big ? 26 : small ? 17 : 20), INK, small ? 4 : big ? 7 : 3);
+  if (c) addText(w, big ? c.q : c.short || c.q, Font.boldSystemFont(big ? 24 : small ? 17 : 20), INK, small ? 3 : big ? 5 : 2);
   else {
     addText(w, S.doneToday ? "Done for today" : "All caught up", Font.boldSystemFont(small ? 17 : 24), INK, 2);
-    if (small && streak) addText(w, streak, Font.systemFont(13), GRAY);
+    if (best) { w.addSpacer(2); addText(w, "Best round " + best, Font.systemFont(13), GRAY); }
   }
   w.addSpacer();
-  // The day's answer sheet: one bubble for each card, filled when answered
-  const row = w.addStack();
-  row.centerAlignContent();
-  const size = small ? 10 : 14;
-  for (let i = 0; i < GOAL; i++) {
-    const dot = row.addImage(SFSymbol.named(i < done ? "circle.fill" : "circle").image);
-    dot.imageSize = new Size(size, size); dot.tintColor = hue;
-    if (i < GOAL - 1) row.addSpacer(small ? 3 : 6);
+  if (big && S.best.length) {
+    addText(w, "Your best rounds", Font.semiboldSystemFont(13), INK);
+    S.best.slice(0, 3).forEach((b, i) => {
+      w.addSpacer(6);
+      const line = w.addStack();
+      addText(line, (i + 1) + "   " + b.s + " points", Font.semiboldSystemFont(15), i ? GRAY : INK);
+      line.addSpacer();
+      addText(line, b.r + " of " + b.n + " right", Font.systemFont(15), GRAY);
+    });
+    w.addSpacer();
   }
+  // The day's answer sheet: one bubble for each card, filled when answered. Sel stands beside it
+  const row = w.addStack();
+  row.bottomAlignContent();
+  const sheet = row.addStack(), size = small ? 11 : 14, columns = small ? 5 : 10;
+  sheet.layoutVertically();
+  for (let k = 0; k < GOAL; k += columns) {
+    if (k) sheet.addSpacer(5);
+    const line = sheet.addStack();
+    for (let i = k; i < k + columns; i++) {
+      const dot = line.addImage(SFSymbol.named(i < done ? "circle.fill" : "circle").image);
+      dot.imageSize = new Size(size, size); dot.tintColor = hue;
+      if (i < k + columns - 1) line.addSpacer(small ? 4 : 6);
+    }
+  }
+  if (!small) { sheet.addSpacer(6); addText(sheet, done + " of " + GOAL + " today" + (best && !big && c ? " · best round " + best : ""), Font.systemFont(13), GRAY); }
   row.addSpacer();
-  if (!small) addText(row, done + " of " + GOAL, Font.systemFont(13), GRAY);
+  const hour = new Date().getHours(), mood = finished && S.doneToday ? "cheer" : S.doneToday ? "happy" : hour >= 22 || hour < 5 ? "sleep" : hour >= 18 && S.streak ? "worry" : "happy";
+  const px = small ? 40 : big ? 72 : 52, sel = row.addImage(selImage(mood, c && HUES[c.sub] ? HUES[c.sub][1] : HUES.eco[1], px * 2));
+  sel.imageSize = new Size(px, px);
   return w;
 }
 
@@ -150,10 +227,28 @@ button.ghost,.chips button,.chips button.sel{border:1px solid var(--line)}
 .toast{background:var(--ink);color:var(--bg);font-weight:600;border:0;border-radius:10px}
 .dg text{font-family:-apple-system,system-ui,sans-serif}
 /* the question page */
-body.quiz>*:not(main):not(#quizBar),body.quiz main>*:not(#study),body.quiz #study>*:not(#paneCards),body.quiz #paneCards>*:not(#flash){display:none!important}
+body.quiz>*:not(main):not(#quizBar),body.quiz main>*:not(#study),body.quiz #study>*:not(#paneCards),body.quiz #paneCards>*:not(#flash):not(#hud){display:none!important}body.quiz .toast{display:none}
 body.quiz main{padding-top:20px;display:block;max-width:600px}
 body.quiz #study{border:0;padding:0}
-#quizBar{max-width:1240px;margin:0 auto;padding:12px 18px}
+#quizBar{max-width:1240px;margin:0 auto;padding:12px 18px;display:flex;justify-content:space-between}
+body.quiz #quizBar{max-width:600px}
+#hud{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+#hud .face{flex:none;width:68px;height:68px}#hud .face svg,.end .face svg{display:block;width:100%;height:100%;overflow:visible}
+#hud .pts{flex:1}#hud .pts b{display:block;font-size:24px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}#hud .pts span{font-size:15px;color:var(--mute)}#hud .pts .up{color:var(--ok);font-weight:600}#hud .pts .down{color:var(--no);font-weight:600}
+#hud .side{display:grid;gap:6px;justify-items:end}
+#hud .lives{display:flex;gap:4px;color:var(--no)}#hud .lives svg{width:20px;height:20px}
+.fire{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}.fire.lit{color:light-dark(#d9480f,#ff9a4d)}.fire svg{width:16px;height:18px}
+@media(prefers-reduced-motion:no-preference){.face.cheer svg{animation:hop .45s ease-out 2}.face.sad svg{animation:shake .4s ease-out}}
+@keyframes hop{40%{transform:translateY(-8px)}}@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.end{gap:0}.end .fire{vertical-align:bottom}.end .face{width:120px;height:120px;margin:4px 0 12px}
+.end h3{font-size:20px;font-weight:600;color:var(--mute)}.end .total{font-size:44px;font-weight:700;line-height:1.1;margin:4px 0;font-variant-numeric:tabular-nums}.end p{margin:0;color:var(--mute);font-size:17px}
+.end h4{margin:26px 0 6px;font-size:17px;font-weight:700}
+.board{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
+.board li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;align-items:baseline;border-top:1px solid var(--line);padding:11px 0;font-size:17px;font-variant-numeric:tabular-nums}
+.board li i{font-style:normal;color:var(--mute)}.board li b{font-weight:700}.board li span{font-size:15px;color:var(--mute)}
+.board li.me b,.board li.me i{color:var(--ok)}
+.end .acts{position:sticky;bottom:0;display:flex;gap:8px;margin-top:20px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
+.end .acts button{min-height:50px}.end .acts .hot{flex:1}.end .acts .plain{background:none;padding:10px 12px}
 #quizBar button{background:none;color:var(--mute);padding:10px 0;font-weight:500}
 .sheet{gap:0}
 .sheet .top{display:flex;align-items:baseline;gap:8px;margin:20px 0 6px;font-size:15px;color:var(--mute)}
@@ -176,7 +271,7 @@ body.quiz #study{border:0;padding:0}
 .sheet .acts button{min-height:50px}.sheet .acts .hot{flex:1;background:var(--hue);color:var(--on)}.sheet .acts .plain{background:none;padding:10px 12px}
 .burst,.party svg{display:none!important}.party{text-align:left;padding:12px 0}.party .big{font-size:32px;font-weight:700!important}.party+p{text-align:left!important}
 </style>`;
-const QUIZ_BAR = `<div id="quizBar"><button id="quizBtn"></button></div>
+const QUIZ_BAR = `<div id="quizBar"><button id="quizBtn"></button><button id="boardBtn">Leaderboard</button></div>
 `;
 const quizCode = () => `;(() => {
   let pick = null, order = null;   // the option chosen, and the order of the options on screen
@@ -186,8 +281,24 @@ const quizCode = () => `;(() => {
   const lesson = () => classCards(allCards().map(c => ({ ...c, topic: c.topic || topics.get(c.id) || c.lec })), window.__CLASSES, today(), clock()).map(c => c.id).filter(id => !seen().includes(id));
   const usual = queueIds, rate = grade;
   // A missed card waits for 3 others, so that it is recalled again and not just repeated
-  const missed = new Map(); let turns = 0;
-  queueIds = () => { const ids = [...new Set([...lesson(), ...usual()])], waits = id => missed.has(id) && turns - missed.get(id) < 3; return [...ids.filter(id => !waits(id)), ...ids.filter(waits)]; };
+  const missed = new Map(); let turns = 0, picking = false;
+  // A round needs cards: when too few are due, cards you know fill it. They keep their schedule, unless one was forgotten
+  const practice = base => (picking ? allCards().map(c => c.id).filter(id => prog(id) && !base.includes(id) && !round.seen.includes(id)).sort((a, b) => (prog(a).due < prog(b).due ? -1 : prog(a).due > prog(b).due ? 1 : 0)) : []);
+  queueIds = () => { const ids = [...new Set([...lesson(), ...usual()])], waits = id => missed.has(id) && turns - missed.get(id) < 3; return [...ids.filter(id => !waits(id)), ...practice(ids), ...ids.filter(waits)]; };
+
+  // THE ROUND: 10 cards, 3 lives. A right answer gives 10 points times the run (50 at most), a life left at the end 10 more
+  const LIVES = ${LIVES}, blank = () => ({ day: today(), n: 0, ok: 0, lives: LIVES, run: 0, score: 0, seen: [], undone: false, over: null });
+  let round = D.round && D.round.day === today() && !D.round.over && D.round.n ? { ...blank(), ...D.round } : blank(), board = false;
+  sess = round.n;
+  const best = () => (D.game && Array.isArray(D.game.best) ? D.game.best : []);
+  const finish = over => {
+    if (over === "done") round.score += round.lives * 10;
+    round.over = over; round.at = Date.now();
+    const list = [...best(), { s: round.score, r: round.ok, n: round.n, d: today(), at: round.at }].filter(b => b.s > 0).sort((a, b) => b.s - a.s || b.at - a.at).slice(0, 10);
+    put("game", { best: list, rounds: ((D.game && D.game.rounds) || 0) + 1 });
+    put("round", round);
+  };
+  const restart = () => { round = blank(); board = false; sess = 0; cur = null; pick = null; order = null; shown = false; renderStudy(); scrollTo(0, 0); };
   const streakRun = ${streakRun.toString()};
   streak = () => streakRun(i => log().days[addDays(today(), -i)]);
   grade = g => {
@@ -195,15 +306,56 @@ const quizCode = () => `;(() => {
     if (first) put("cls", { day: today(), ids: [...seen(), id] });
     order = null; pick = null; turns++;
     if (g) missed.delete(id); else missed.set(id, turns);
+    round.n++; round.seen.push(id);
+    if (g) { round.ok++; round.run++; round.score += 10 * Math.min(round.run, 5); } else { round.run = 0; round.lives--; }
+    if (!round.lives) finish("lost"); else if (round.n >= SESSION) finish("done"); else put("round", round);
     rate(g);
     if (document.body.classList.contains("quiz")) scrollTo(0, 0);
     if (early && g === 2) put("p_" + id, old);
   };
+
+  // Sel, the points, the lives and the streak, over the card
+  const SVG = (path, on) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '" fill="' + (on ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="' + (on ? 0 : 1.8) + '" stroke-linejoin="round"/></svg>';
+  const HEART = "M12 20.5C5 15.5 2.5 12 2.5 8.6 2.5 5.8 4.7 3.8 7.2 3.8c2 0 3.7 1.1 4.8 3 1.1-1.9 2.8-3 4.8-3 2.5 0 4.7 2 4.7 4.8 0 3.4-2.5 6.9-9.5 11.9z", FLAMES = "M13 2c.5 4 6 6.5 6 12a7 7 0 0 1-14 0c0-2.8 1.5-4.8 2.8-6.2.4 1.7 1.1 2.5 2 3C9.5 7.5 10.5 4.5 13 2z";
+  const selShapes = ${selShapes.toString()}, deeper = ${deeper.toString()}, HUES = ${JSON.stringify(HUES)};
+  const sel = (mood, sub) => {
+    const hex = (HUES[sub] || HUES.eco)[1], colors = { body: hex, deep: deeper(hex), ink: "#16181d", white: "#fff" };
+    const path = d => d.map(([c, ...v]) => (c === "E" ? "M" + (v[0] - v[2]) + " " + v[1] + "a" + v[2] + " " + v[3] + " 0 1 0 " + v[2] * 2 + " 0a" + v[2] + " " + v[3] + " 0 1 0 " + -v[2] * 2 + " 0z" : c + v.join(" "))).join("");
+    return '<div class="face ' + mood + '"><svg viewBox="0 0 100 100" role="img" aria-label="Sel the cell, ' + mood + '">' + selShapes(mood).map(s => '<path d="' + path(s.d) + '" ' + (s.fill ? 'fill="' + colors[s.fill] + '"' : 'fill="none" stroke="' + colors[s.line] + '" stroke-width="' + s.w + '"') + '/>').join("") + '</svg></div>';
+  };
+  const fire = () => { const n = streak(); return '<span class="fire' + (log().days[today()] ? " lit" : "") + '">' + SVG(FLAMES, true) + n + (n === 1 ? " day" : " days") + '</span>'; };
+  const hud = document.createElement("div"); hud.id = "hud"; document.getElementById("flash").before(hud);
+  const drawHud = (done, right) => {
+    hud.hidden = !!(round.over || board); hud.style.display = hud.hidden ? "none" : "";
+    if (hud.hidden) return;
+    const gain = 10 * Math.min(round.run + 1, 5), lives = round.lives - (done && !right ? 1 : 0);
+    const mood = done ? (right ? "cheer" : "sad") : round.lives === 1 ? "worry" : "happy";
+    const line = done ? (right ? '<span class="up">+' + gain + (round.run ? ", " + (round.run + 1) + " in a row" : "") + '</span>' : '<span class="down">' + (lives ? "One life gone" : "That was the last life") + '</span>')
+      : '<span>' + (round.run > 1 ? round.run + " in a row" : round.n ? "Points count up in a row" : best().length ? "Best round " + best()[0].s : "Your first round") + '</span>';
+    hud.innerHTML = sel(mood, deck.get(cur)?.sub) + '<div class="pts" aria-live="polite"><b>' + (round.score + (done && right ? gain : 0)) + ' points</b>' + line + '</div><div class="side"><span class="lives" role="img" aria-label="' + lives + ' of ' + LIVES + ' lives left">'
+      + Array.from({ length: LIVES }, (_, i) => SVG(HEART, i < lives)).join("") + '</span>' + fire() + '</div>';
+  };
+  const rows = () => {
+    const list = best().slice(0, 5), day = s => { const [y, m, d] = s.split("-").map(Number); return s === today() ? "today" : new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+    return list.length ? '<ol class="board">' + list.map((b, i) => '<li' + (round.over && b.at === round.at ? ' class="me"' : "") + '><i>' + (i + 1) + '</i><b>' + b.s + ' points</b><span>' + b.r + ' of ' + b.n + ' right, ' + day(b.d) + '</span></li>').join("") + '</ol>'
+      : '<p>Finish a round and it goes up here.</p>';
+  };
+  const drawEnd = () => {   // the end of a round, or the leaderboard alone
+    const unseen = allCards().some(c => !prog(c.id)), top = best()[0], record = round.over && top && top.at === round.at;
+    flash.classList.remove("sheet"); flash.classList.add("end");
+    flash.innerHTML = round.over && !board
+      ? sel(round.over === "done" ? "cheer" : "sad") + '<h3>' + (round.over === "done" ? "Round done" : "Out of lives") + '</h3><div class="total">' + round.score + ' points</div><p>' + round.ok + ' of ' + round.n + ' right' + (record ? ", your best round so far" : "") + '</p><p>' + fire() + ' in a row</p>'
+        + '<h4>Your best rounds</h4>' + rows() + '<div class="acts"><button class="hot" data-again>Play again</button>' + (unseen && !queueIds().some(id => !prog(id)) ? '<button class="plain" data-new>5 new cards</button>' : "") + '</div>'
+      : sel("happy") + '<h3>Leaderboard</h3><p>' + (D.game?.rounds || 0) + ' rounds played, ' + fire() + ' in a row</p><h4>Your best rounds</h4>' + rows() + '<div class="acts"><button class="hot" data-back>' + (round.over ? "Back" : round.n ? "Back to the round" : "Play") + '</button></div>';
+  };
   // Multiple choice: 4 options, then the concept behind the question. A card with no options keeps the old way
   const deck = new Map((window.__CARDS || []).map(c => [c.id, c])), usualStudy = renderStudy, flash = document.getElementById("flash");
   renderStudy = () => {
-    usualStudy(); flash.classList.remove("sheet");
+    picking = true; usualStudy(); picking = false; flash.classList.remove("sheet", "end");
+    if (!round.over && !cur && round.n) finish("done");   // no card is left
+    if (round.over || board) { drawHud(); return drawEnd(); }
     const c = deck.get(cur);
+    drawHud(shown && pick?.id === cur, pick?.i === 0);
     if (!c || sess >= SESSION || !Array.isArray(c.options) || c.options.length < 2 || (shown && pick?.id !== cur)) return;
     if (order?.id !== cur) {
       const list = c.options.map((text, i) => ({ text, i }));
@@ -211,8 +363,9 @@ const quizCode = () => `;(() => {
       order = { id: cur, list, open: false }; pick = null;
       const mine = order; setTimeout(() => { if (order === mine && !mine.open) { mine.open = true; renderStudy(); } }, 3000);   // a moment to recall it first
     }
-    const done = pick?.id === cur, right = done && pick.i === 0, today = lesson().includes(cur);
-    const total = Math.min(SESSION, sess + queueIds().length), names = ${JSON.stringify(NAMES)};
+    const done = pick?.id === cur, right = done && pick.i === 0, fromClass = lesson().includes(cur);
+    const names = ${JSON.stringify(NAMES)};
+    picking = true; const total = Math.min(SESSION, sess + queueIds().length); picking = false;
     flash.dataset.sub = c.sub; flash.classList.add("sheet");
     const row = (o, n) => {
       const state = !done ? "" : o.i === 0 ? "yes" : o.i === pick.i ? "no" : "rest";
@@ -220,26 +373,30 @@ const quizCode = () => `;(() => {
         + (state === "no" ? "<small>Your answer</small>" : state === "yes" ? "<small>" + (right ? "Right" : "Correct answer") + "</small>" : "") + '</button>';
     };
     flash.innerHTML = '<div class="dots" role="img" aria-label="Card ' + (sess + 1) + ' of ' + total + '">' + Array.from({ length: total }, (_, i) => '<i class="' + (i < sess ? "d" : "") + '"></i>').join("") + '<span>' + (sess + 1) + ' of ' + total + '</span></div>'
-      + '<div class="top"><b>' + esc(names[c.sub] || subj(c.sub)?.name || "") + '</b>' + (today ? "From today's class" : prog(cur) ? "Review" : "New card") + '</div><div class="q">' + esc(c.q) + '</div>'
+      + '<div class="top"><b>' + esc(names[c.sub] || subj(c.sub)?.name || "") + '</b>' + (fromClass ? "From today's class" : !prog(cur) ? "New card" : prog(cur).due > today() ? "Practice" : "Review") + '</div><div class="q">' + esc(c.q) + '</div>'
       + (order.open ? '<div class="opts">' + order.list.map(row).join("") + '</div>' : '<p class="wait">Answer it in your head first.</p><div><button class="ghost" data-open>Show options</button></div>')
       + (done ? '<div aria-live="polite"><p class="say">' + esc(c.a) + '</p>' + (c.concept ? '<h4>The concept</h4><p>' + esc(c.concept) + '</p>' : "") + '</div>'
-        + '<div class="acts"><button class="hot" data-g="' + (right ? 2 : 0) + '">Next question</button>' + (right ? '<button class="plain" data-g="1">I guessed</button>' : "") + '<button class="plain" data-undo>Undo</button></div>' : "");
+        + '<div class="acts"><button class="hot" data-g="' + (right ? 2 : 0) + '">Next question</button>' + (right ? '<button class="plain" data-g="1">I guessed</button>' : "") + '' + (round.undone ? "" : '<button class="plain" data-undo>Undo</button>') + '</div>' : "");
   };
   flash.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.o !== undefined && !b.disabled) { pick = { id: cur, i: +b.dataset.o }; shown = true; renderStudy(); }
     else if (b.dataset.open !== undefined) { order.open = true; renderStudy(); }
-    else if (b.dataset.undo !== undefined) { pick = null; shown = false; renderStudy(); }
+    else if (b.dataset.undo !== undefined) { round.undone = true; pick = null; shown = false; renderStudy(); }   // for a slip of the finger, once in a round
+    else if (b.dataset.again !== undefined) restart();
+    else if (b.dataset.new !== undefined) { const l = log(), t = today(); l.extra[t] = (l.extra[t] || 0) + 5; put("log", l); restart(); }
+    else if (b.dataset.back !== undefined) { board = false; renderStudy(); }
   });
   cur = null; renderStudy(); renderHead();
   const bar = document.getElementById("quizBar"), btn = document.getElementById("quizBtn");
   const set = on => {
     document.body.classList.toggle("quiz", on);
-    btn.textContent = on ? "Full dashboard" : "Just the questions";
+    btn.textContent = on ? "Full dashboard" : "Play a round";
     if (on) { document.getElementById("tabCards").click(); document.body.append(bar); } else document.body.prepend(bar);
     scrollTo(0, 0);
   };
   btn.onclick = () => set(!document.body.classList.contains("quiz"));
+  document.getElementById("boardBtn").onclick = () => { board = !board; renderStudy(); set(true); };
   set(true);
 })();
 `;
