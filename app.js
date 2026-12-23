@@ -155,6 +155,85 @@ async function syncFriends(D) {
   } catch (e) { return { error: "Can't reach the leaderboard. Check the link, or try again later", players: savedFriends() }; }
 }
 
+// SHARED PROGRESS. The phone and the online page each keep their own copy and swap it, so both work offline.
+// A card, task or lesson: the newest change wins. Counts per day: each side counts its own cards, and the total is the sum, so nothing counts twice.
+const shared = () => {
+  const ok = k => /^(p|t|u|l)_/.test(k) || k === "routine" || k === "subjects" || k === "lessons";
+  const obj = x => !!x && typeof x === "object" && !Array.isArray(x), own = (o, k) => (obj(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  const mix = (a, b, f) => {   // two trees of numbers into one
+    if (!obj(a) && !obj(b)) return f(Number(a) || 0, Number(b) || 0);
+    const out = {};
+    for (const k of new Set([...Object.keys(obj(a) ? a : {}), ...Object.keys(obj(b) ? b : {})])) if (k !== "__proto__") out[k] = mix(own(a, k), own(b, k), f);
+    return out;
+  };
+  const sorted = x => (Array.isArray(x) ? x.map(sorted) : obj(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sorted(x[k])])) : x);
+  const text = x => JSON.stringify(sorted(x)).replace(/[^ -~]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));   // same content, same text, plain letters only
+  const day = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const LOG = { days: {}, ok: {}, newDays: {}, extra: {}, subs: {}, xpd: {}, xp: 0 }, PER_DAY = ["days", "ok", "newDays", "extra", "xpd"];
+  const trim = (l, n) => { const cut = day(Date.now() - n * 864e5); for (const m of PER_DAY) for (const k of Object.keys(l[m] || {})) if (k < cut) delete l[m][k]; return l; };
+  const start = (D, me) => { if (!obj(D.stamps)) D.stamps = {}; if (!obj(D.logs)) D.logs = { [me]: mix(D.log || {}, LOG, (a, b) => a + b) }; return D; };
+  const total = D => trim(Object.values(D.logs).reduce((a, b) => mix(a, b, (x, y) => x + y), LOG), 90);
+  const count = (D, me, now) => { D.logs[me] = trim(mix(D.logs[me] || {}, mix(now, D.log || {}, (n, o) => Math.max(0, n - o)), (x, y) => x + y), 120); };
+  const stamp = (D, k, gone) => { D.stamps[k] = gone ? -Date.now() : Date.now(); };
+  // A review from before the stamps: its day is the due day minus the interval
+  const when = (k, v, s) => { if (s) return Math.abs(s); if (!v || k[0] !== "p" || k[1] !== "_" || !v.due) return 0; const [y, m, d] = String(v.due).split("-").map(Number); return new Date(y, m - 1, d - (Number(v.int) || 0)).getTime() || 0; };
+  const pack = D => ({ v: 1, s: Object.fromEntries(Object.keys(D).filter(k => ok(k) && obj(D[k])).map(k => [k, D[k]])), t: D.stamps, logs: D.logs });
+  const join = (D, snap) => {   // the other copy into this one. Answers the keys that changed
+    if (!obj(snap) || snap.v !== 1 || !obj(snap.s) || !obj(snap.t) || !obj(snap.logs)) return [];
+    const changed = [];
+    for (const k of new Set([...Object.keys(snap.s), ...Object.keys(snap.t)])) {
+      if (!ok(k)) continue;
+      const a = own(D, k), b = own(snap.s, k), sa = Number(own(D.stamps, k)) || 0, sb = Number(own(snap.t, k)) || 0, ta = when(k, a, sa), tb = when(k, b, sb);
+      if (k === "lessons") {
+        const x = obj(a) && obj(a.done) ? a.done : {}, y = obj(b) && obj(b.done) ? b.done : {}, done = { ...x };
+        for (const id of Object.keys(y)) if (obj(y[id]) && (!x[id] || String(y[id].date) > String(x[id].date) || (y[id].date === x[id].date && y[id].score > x[id].score))) done[id] = y[id];
+        if (text(done) !== text(x)) { D.lessons = { ...(a || {}), done }; changed.push(k); }
+      } else if (!obj(b)) {
+        if (sb < 0 && tb > ta) { D.stamps[k] = sb; if (a !== undefined) { delete D[k]; changed.push(k); } }
+      } else if (a === undefined ? !(sa < 0 && ta >= tb) : tb > ta || (tb === ta && text(a) !== text(b) && ((Number(b.reps) || 0) - (Number(a.reps) || 0) || (text(b) > text(a) ? 1 : -1)) > 0)) {
+        if (sb) D.stamps[k] = sb; else delete D.stamps[k];
+        if (a === undefined || text(a) !== text(b)) { const { svg, ...rest } = b; D[k] = rest; changed.push(k); }
+      }
+    }
+    const logs = { ...D.logs };
+    for (const who of Object.keys(snap.logs)) if (/^[a-z]{1,12}$/.test(who)) logs[who] = trim(mix(logs[who] || {}, mix(snap.logs[who], LOG, (x, y) => x + y), Math.max), 120);
+    if (text(logs) !== text(D.logs)) { D.logs = logs; D.log = total(D); changed.push("log"); }
+    return changed;
+  };
+  // The text goes into cells of a sheet: at most 40,000 letters each, between two marks so that no cell is read as a number or a formula
+  const cells = (s, at) => { const parts = []; for (let i = 0; i < s.length; i += 40000) parts.push(s.slice(i, i + 40000)); return [JSON.stringify({ n: parts.length, len: s.length, at }), ...parts].map(x => "~" + x + "~"); };
+  const uncells = list => {   // null for a copy that is empty, half written or edited by hand
+    try { const [h, ...parts] = list.map(x => String(x).slice(1, -1)), { n, len } = JSON.parse(h), s = parts.slice(0, n).join(""); return s.length === len ? JSON.parse(s) : null; } catch (e) { return null; }
+  };
+  return { ok, start, count, stamp, pack, join, text, cells, uncells };
+};
+const study = shared(), ME = "phone";
+// Gives my copy to the private sheet, and gets the copy of the online page. The code travels in the body, never in the address
+async function swapProgress(D, save, first) {
+  const req = new Request(D.progress.url);
+  req.method = "POST"; req.timeoutInterval = 15;
+  req.headers = { "Content-Type": "text/plain" };
+  req.body = JSON.stringify({ op: "progress", k: D.progress.k, first: !!first, ...(save ? { save: study.cells(save, Date.now()) } : {}) });
+  const got = JSON.parse(await req.loadString());
+  if (got.error || !Array.isArray(got.online)) throw new Error(got.error || "The sheet did not answer");
+  // At the start also the phone's own last copy: a new or emptied phone gets its progress back
+  return [got.online, got.phone || []].map(study.uncells).filter(Boolean);
+}
+// The state as it was before the first swap, once
+const backup = () => { if (!fm.fileExists(F("backup-before-sharing.json"))) write("backup-before-sharing.json", read("state.json", "{}")); };
+// The widget swaps too, so its streak counts the cards of the online page
+async function syncWidget() {
+  const D = loadState();
+  if (!D.progress || !D.progress.url) return;
+  try {
+    const snaps = await swapProgress(D, study.text(study.pack(study.start(D, ME))), true);
+    if (!snaps.length) return;
+    backup();
+    const now = study.start(loadState(), ME);   // read again: the app may have saved a card meanwhile
+    if (snaps.map(x => study.join(now, x).length).some(Boolean)) write("state.json", JSON.stringify(now));
+  } catch (e) { }   // offline: the next time
+}
+
 // ----- widget -----
 function addText(stack, text, font, color, lines = 1) {
   const t = stack.addText(String(text));
@@ -281,7 +360,7 @@ body.quiz #quizBar{max-width:600px}
 .board li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;align-items:baseline;border-top:1px solid var(--line);padding:11px 0;font-size:17px;font-variant-numeric:tabular-nums}
 .board li i{font-style:normal;color:var(--mute)}.board li b{font-weight:700}.board li span{font-size:15px;color:var(--mute)}
 .board li span.name{color:inherit;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.join{display:grid;gap:10px;margin-top:10px}.join label{display:grid;gap:4px;font-size:15px;color:var(--mute)}.join input{color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px}
+#online .join{max-width:420px}#online .join .why{margin:0;color:var(--no);font-size:15px}.join{display:grid;gap:10px;margin-top:10px}.join label{display:grid;gap:4px;font-size:15px;color:var(--mute)}.join input{color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px}
 .end .why{font-size:15px;margin-top:6px}.end .why.bad{color:var(--no)}
 .end .small{background:none;color:var(--mute);padding:10px 0;font-weight:500}
 .board li.me b,.board li.me .name,.board li.me i{color:var(--ok)}
@@ -411,6 +490,11 @@ footer{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 const QUIZ_BAR = `<div id="quizBar"><button id="quizBtn"></button><button id="boardBtn">Leaderboard</button></div>
 `;
 const quizCode = () => `;(() => {
+  // What changes here gets a time, and my own counts stay apart from those of the online page. The rules are in shared()
+  const study = (${shared.toString()})(), ME = "phone", raw = put, rawDel = del;
+  study.start(D, ME);
+  put = (k, o) => { if (k === "log") study.count(D, ME, o); else if (study.ok(k)) study.stamp(D, k); raw(k, o); };
+  del = k => { if (study.ok(k)) study.stamp(D, k, true); rawDel(k); };
   let pick = null, order = null;   // the option chosen, and the order of the options on screen
   // Cards of today's classes come first, each once a day. One that is not due yet keeps its schedule, unless it was forgotten
   const classCards = ${classCards.toString()}, topics = new Map((window.__CARDS || []).map(c => [c.id, c.topic]));
@@ -440,7 +524,7 @@ const quizCode = () => `;(() => {
   const streakRun = ${streakRun.toString()};
   streak = () => streakRun(i => log().days[addDays(today(), -i)]);
   grade = g => {
-    const id = cur, old = prog(id), early = old && old.due > today(), first = lesson().includes(id);
+    const id = cur, old = prog(id), stamped = D.stamps["p_" + id], early = old && old.due > today(), first = lesson().includes(id);
     if (first) put("cls", { day: today(), ids: [...seen(), id] });
     order = null; pick = null; turns++;
     if (g) missed.delete(id); else missed.set(id, turns);
@@ -449,7 +533,7 @@ const quizCode = () => `;(() => {
     if (!round.lives) finish("lost"); else if (round.n >= SESSION) finish("done"); else put("round", round);
     rate(g);
     if (document.body.classList.contains("quiz")) scrollTo(0, 0);
-    if (early && g === 2) put("p_" + id, old);
+    if (early && g === 2) { if (stamped) D.stamps["p_" + id] = stamped; else delete D.stamps["p_" + id]; raw("p_" + id, old); }
   };
 
   // Sel, the points, the lives and the streak, over the card
@@ -603,6 +687,34 @@ const quizCode = () => `;(() => {
     dots(document.getElementById("pSubs"));
   });
   renderSubs = after(renderSubs, () => { colors(); document.querySelectorAll(".sw button").forEach(b => { b.style.background = tone(b.dataset.c); }); });
+  // THE ONLINE PAGE: link and private code, once. A friend's phone has no online page
+  if (!window.__GUEST) {
+    const part = document.createElement("section"); part.className = "wrap"; part.id = "online"; document.querySelector("footer").before(part);
+    let state = "";
+    const draw = () => {
+      const p = D.progress;
+      part.innerHTML = '<div class="box"><div class="hd"><h2>Online page</h2>' + (p ? '<button class="ghost" data-stop>Stop sharing</button>' : "") + '</div>'
+        + (p ? '<p class="note" role="status">' + esc(state || "Connecting.") + '</p>'
+          : '<p class="note">Share one streak and progress with your study page on the web. The link and the code come from your own Google Sheet.</p><form class="join"><label>Web app link<input name="l" type="url" autocomplete="off" autocapitalize="off" required value="' + esc(D.friends?.url || "") + '"></label><label>Private code<input name="k" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label><p class="why bad" hidden></p><button class="hot">Share progress</button></form>') + '</div>';
+    };
+    part.addEventListener("submit", e => {
+      e.preventDefault();
+      const found = LINK.exec(e.target.l.value.trim()), k = e.target.k.value.toLowerCase().split("").filter(c => (c >= "a" && c <= "z") || (c >= "0" && c <= "9")).join(""), bad = e.target.querySelector(".bad");
+      if (!found || k.length !== 12) { bad.hidden = false; bad.textContent = found ? "The private code has 12 letters and numbers. It is in your sheet, under Start here." : "That isn't a web app link. It starts with https://script.google.com and ends with /exec."; return; }
+      document.activeElement?.blur(); state = ""; raw("progress", { url: found[1], k }); draw();
+    });
+    part.addEventListener("click", e => { if (e.target.dataset.stop !== undefined) { rawDel("progress"); draw(); } });
+    window.__shared = o => { state = o.error || "Shared with your online page. Last checked at " + new Date().toTimeString().slice(0, 5) + "."; const n = part.querySelector(".note"); if (D.progress && n) n.textContent = state; };
+    // The copy of the online page comes in: the numbers change at once, the card on screen stays
+    window.__merge = snap => {
+      const changed = study.join(D, snap);
+      if (!changed.length) return;
+      saveLocal(); renderHead(); renderProgress();
+      const typing = document.activeElement && document.activeElement.matches("input,textarea,select");
+      if (!typing) { if (!editing) renderPlan(); renderTasks(); renderSubs(); renderFilter(); if (!openL) renderLessons(); }
+    };
+    draw();
+  }
   renderAll();
   } catch (e) { console.log(e); renderStudy(); renderHead(); }
   const bar = document.getElementById("quizBar"), btn = document.getElementById("quizBtn");
@@ -638,7 +750,7 @@ async function openDashboard(deck, classes, guest) {
   if (guest) html = html.split("+', Bari'").join("").replace(">Hi Bari<", ">Hi<").replace("Bari's study day", "Your study day");   // a friend's phone
   recolor(loadState());
   const safe = o => JSON.stringify(o).replace(/</g, "\\x3c");
-  const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CLASSES=" + safe(classes) + ";window.__FRIENDS=" + safe(savedFriends()) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
+  const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CLASSES=" + safe(classes) + ";window.__FRIENDS=" + safe(savedFriends()) + ";window.__GUEST=" + !!guest + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
   const wv = new WebView();
   await wv.loadHTML(withQuiz(html).replace("<head>", () => "<head>" + inject).replace("</head>", () => LOOK + DASH + "</head>"), "https://bari-study.local/");
   const ask = code => Promise.race([wv.evaluateJavaScript(code), sleep(1500).then(() => null)]);
@@ -649,6 +761,23 @@ async function openDashboard(deck, classes, guest) {
       const copy = await ask("(()=>{const c=window.__COPY||'';window.__COPY='';return c})()");
       if (copy) Pasteboard.copyString(invite(copy));
     } catch (e) { }
+  };
+  // Shared progress: at the start, some seconds after a change, and once a minute
+  let given = "", givenAt = 0, taken = "";
+  const swap = async last => {
+    const D = loadState();
+    if (!D.progress || !D.progress.url) { given = ""; givenAt = 0; return; }
+    const mine = study.text(study.pack(study.start(D, ME))), key = D.progress.url + D.progress.k, wait = Date.now() - givenAt, news = mine + key !== given;
+    if (last ? !news : wait < (news ? 5000 : 60000)) return;
+    givenAt = Date.now();
+    try {
+      backup();
+      const snaps = await swapProgress(D, news ? mine : null, !given);
+      given = mine + key;
+      const text = snaps.map(study.text).join();
+      if (text && text !== taken) { taken = text; if (last) { const now = study.start(loadState(), ME); if (snaps.map(x => study.join(now, x).length).some(Boolean)) write("state.json", JSON.stringify(now)); } else { for (const x of snaps) await ask("window.__merge&&window.__merge(" + safe(x) + ");0"); await save(); } }
+      await ask("window.__shared&&window.__shared({});0");
+    } catch (e) { await ask("window.__shared&&window.__shared(" + safe({ error: /code is not|not inside/.test(e.message) ? e.message + "." : "Can't reach your sheet now. Your progress is safe on this phone, and it is shared the next time." }) + ");0"); }
   };
   // The leaderboard: at the start, when my points or my nickname change, and once a minute
   let sent = "", sentAt = 0;
@@ -665,16 +794,19 @@ async function openDashboard(deck, classes, guest) {
   };
   let open = true;
   const shown = wv.present(true).then(() => { open = false; });
-  while (open) { await sleep(1000); await save(); await share(); }
+  let net = null;   // the network never holds up the saving
+  while (open) { await sleep(1000); await save(); if (!net) net = (async () => { await share(); await swap(); })().catch(() => { }).finally(() => { net = null; }); }
   await shown;
   await save();
+  if (net) await net;
   await share();
+  await swap(true);
 }
 
 module.exports.run = async (options = {}) => {
   const deck = await loadDeck(), classes = await loadClasses();
   if (config.runsInWidget) {
-    const D = loadState(), { players } = await syncFriends(D);
+    const [{ players }] = await Promise.all([syncFriends(loadState()), syncWidget()]), D = loadState();
     Script.setWidget(buildWidget(deck, D, config.widgetFamily, classes, players));
   } else {
     await openDashboard(deck, classes, options.guest);
