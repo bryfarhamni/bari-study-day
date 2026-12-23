@@ -376,7 +376,7 @@ summary::before{content:"+";flex:none;width:26px;height:26px;border-radius:50%;b
 /* one lesson */
 .lview h3{font-size:26px;letter-spacing:-.01em;line-height:1.2;margin:6px 0 16px;text-wrap:pretty}
 figure{background:none;border-radius:0;border:solid var(--line);border-width:1px 0;padding:14px 0;margin-bottom:18px}@media(max-width:640px){figure{margin:0 -18px 18px;padding:14px 6px}figure:has(.flow){padding:14px 18px}}
-.dg{--blue:light-dark(#1d5fd6,#86b2ff);--pink:light-dark(#c42847,#ff8fa3)}.dg :is(.fb,.fp)+.w{fill:var(--on)}.dg .now .fs,.dg .fs.now{stroke:var(--hue)}
+.dg{--blue:light-dark(#1d5fd6,#86b2ff);--pink:light-dark(#c42847,#ff8fa3)}.dg :is(.fb,.fp)~.w{fill:var(--on)}.dg .now .fs,.dg .fs.now{stroke:var(--hue)}
 .flow span{border:1.5px solid var(--line);background:none;font-weight:600;font-size:15px}.flow span.now{border-color:var(--hue);color:var(--hue)}
 .sdots{gap:7px;margin-bottom:14px}.sdots i{width:13px;height:13px;border-radius:50%;background:none;border:1.5px solid var(--hue)}.sdots i.d{background:var(--hue)}
 .steptx{font-weight:500;line-height:1.5;min-height:0}
