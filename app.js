@@ -125,18 +125,46 @@ function summary(D, deck, classes) {
 const subName = (deck, c) => NAMES[c.sub] || (deck && deck.subjects && deck.subjects[c.sub] ? deck.subjects[c.sub].name : "Your card");
 const subColor = c => { const [light, dark] = HUES[c.sub] || ["#16181D", "#F2F3F5"]; return Color.dynamic(new Color(light), new Color(dark)); };
 
+// ----- friends: a shared leaderboard, points of the week -----
+// The link of the web app (leaderboard.gs) and a group key, "https://script.google.com/macros/s/.../exec#key". Only who has it can see or join
+const LINK = /^(https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/s|macros\/s)\/[\w-]+\/exec)(?:#([a-z0-9]{10}))?$/, CLEAN = /[<>&"'\s]+/g;
+const invite = link => "Join my study cards game! It takes about 5 minutes on an iPhone.\n\nHow to: https://github.com/bryfarhamni/bari-study-day/blob/main/FRIENDS.md\n\nYour invite link for the leaderboard:\n" + link;
+const weekStart = day => { const [y, m, d] = day.split("-").map(Number), n = (new Date(y, m - 1, d).getDay() + 6) % 7; return addDays(day, -n); };   // Monday
+const pointsOf = (game, week) => (!game ? 0 : game.week ? (game.week.w === week ? game.week.p : 0) : (game.best || []).filter(b => b.d >= week).reduce((n, b) => n + b.s, 0));
+const ranked = (players, week) => (players || []).map(r => ({ n: String(r.n), p: r.w === week ? +r.p || 0 : 0, s: +r.s || 0, me: !!r.me })).sort((a, b) => b.p - a.p || b.s - a.s || (a.n < b.n ? -1 : 1));
+const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const savedFriends = () => { try { return JSON.parse(read("friends.json", "[]")) || []; } catch (e) { return []; } };
+async function askBoard(f, more) {
+  const req = new Request(f.url + "?" + Object.entries({ g: f.g, id: f.id, ...more }).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&"));
+  req.timeoutInterval = 10;
+  return JSON.parse(await req.loadString());
+}
+// Sends my points, and gets those of all
+async function syncFriends(D) {
+  const f = D.friends;
+  if (!f || !f.url) return { players: [] };
+  const w = weekStart(today()), days = (D.log && D.log.days) || {};
+  try {
+    const got = await askBoard(f, { n: f.n, w, p: pointsOf(D.game, w), s: streakRun(i => days[addDays(today(), -i)]) });
+    if (!Array.isArray(got.players)) return { error: got.error || "The leaderboard did not answer", players: savedFriends() };
+    write("friends.json", JSON.stringify(got.players));
+    return { players: got.players };
+  } catch (e) { return { error: "Can't reach the leaderboard. Check the link, or try again later", players: savedFriends() }; }
+}
+
 // ----- widget -----
 function addText(stack, text, font, color, lines = 1) {
   const t = stack.addText(String(text));
   t.font = font; t.textColor = color; t.lineLimit = lines; t.minimumScaleFactor = 0.7;
   return t;
 }
-function buildWidget(deck, D, family, classes) {
+function buildWidget(deck, D, family, classes, players = []) {
   const S = summary(D, deck, classes), w = new ListWidget();
   w.backgroundColor = PAPER;
   w.setPadding(16, 16, 16, 16);
   w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);   // so a class that has ended shows within about half an hour
   const done = Math.min(S.doneToday, GOAL), finished = S.doneToday >= GOAL || !S.queue.length, streak = S.streak + " day streak", best = S.best.length ? S.best[0].s : 0;
+  const table = ranked(players, weekStart(today())), place = table.findIndex(p => p.me) + 1, stand = place && table.length > 1 ? nth(place) + " of " + table.length + " this week" : best ? "Best round " + best : "";
   if (family && family.startsWith("accessory")) {
     const line = done + " of " + GOAL + " cards";
     if (family === "accessoryInline") { w.addText(line + " · " + streak); return w; }
@@ -163,17 +191,19 @@ function buildWidget(deck, D, family, classes) {
   if (c) addText(w, big ? c.q : c.short || c.q, Font.boldSystemFont(big ? 24 : small ? 17 : 20), INK, small ? 3 : big ? 5 : 2);
   else {
     addText(w, S.doneToday ? "Done for today" : "All caught up", Font.boldSystemFont(small ? 17 : 24), INK, 2);
-    if (best) { w.addSpacer(2); addText(w, "Best round " + best, Font.systemFont(13), GRAY); }
+    if (stand) { w.addSpacer(2); addText(w, stand, Font.systemFont(13), GRAY); }
   }
   w.addSpacer();
-  if (big && S.best.length) {
-    addText(w, "Your best rounds", Font.semiboldSystemFont(13), INK);
-    S.best.slice(0, 3).forEach((b, i) => {
+  if (big && (S.best.length || table.length > 1)) {
+    const many = table.length > 1, seen = many && place > 3 ? [table[0], table[1], table[place - 1]] : table.slice(0, 3);   // my own place always shows
+    const lines = many ? seen.map(p => [table.indexOf(p) + 1 + "   " + (p.me ? "You" : p.n), p.p + " points", p.me]) : S.best.slice(0, 3).map((b, i) => [i + 1 + "   " + b.s + " points", b.r + " of " + b.n + " right", !i]);
+    addText(w, many ? "Friends this week" : "Your best rounds", Font.semiboldSystemFont(13), INK);
+    lines.forEach(([left, right, mine]) => {
       w.addSpacer(6);
       const line = w.addStack();
-      addText(line, (i + 1) + "   " + b.s + " points", Font.semiboldSystemFont(15), i ? GRAY : INK);
+      addText(line, left, Font.semiboldSystemFont(15), mine ? INK : GRAY);
       line.addSpacer();
-      addText(line, b.r + " of " + b.n + " right", Font.systemFont(15), GRAY);
+      addText(line, right, Font.systemFont(15), GRAY);
     });
     w.addSpacer();
   }
@@ -191,7 +221,7 @@ function buildWidget(deck, D, family, classes) {
       if (i < k + columns - 1) line.addSpacer(small ? 4 : 6);
     }
   }
-  if (!small) { sheet.addSpacer(6); addText(sheet, done + " of " + GOAL + " today" + (best && !big && c ? " · best round " + best : ""), Font.systemFont(13), GRAY); }
+  if (!small) { sheet.addSpacer(6); addText(sheet, done + " of " + GOAL + " today" + (stand && !big && c ? " · " + stand[0].toLowerCase() + stand.slice(1) : ""), Font.systemFont(13), GRAY); }
   row.addSpacer();
   const hour = new Date().getHours(), mood = finished && S.doneToday ? "cheer" : S.doneToday ? "happy" : hour >= 22 || hour < 5 ? "sleep" : hour >= 18 && S.streak ? "worry" : "happy";
   const px = small ? 40 : big ? 72 : 52, sel = row.addImage(selImage(mood, c && HUES[c.sub] ? HUES[c.sub][1] : HUES.eco[1], px * 2));
@@ -246,7 +276,11 @@ body.quiz #quizBar{max-width:600px}
 .board{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
 .board li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;align-items:baseline;border-top:1px solid var(--line);padding:11px 0;font-size:17px;font-variant-numeric:tabular-nums}
 .board li i{font-style:normal;color:var(--mute)}.board li b{font-weight:700}.board li span{font-size:15px;color:var(--mute)}
-.board li.me b,.board li.me i{color:var(--ok)}
+.board li span.name{color:inherit;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.join{display:grid;gap:10px;margin-top:10px}.join label{display:grid;gap:4px;font-size:15px;color:var(--mute)}.join input{color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px}
+.end .why{font-size:15px;margin-top:6px}.end .why.bad{color:var(--no)}
+.end .small{background:none;color:var(--mute);padding:10px 0;font-weight:500}
+.board li.me b,.board li.me .name,.board li.me i{color:var(--ok)}
 .end .acts{position:sticky;bottom:0;display:flex;gap:8px;margin-top:20px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .end .acts button{min-height:50px}.end .acts .hot{flex:1}.end .acts .plain{background:none;padding:10px 12px}
 #quizBar button{background:none;color:var(--mute);padding:10px 0;font-weight:500}
@@ -295,7 +329,8 @@ const quizCode = () => `;(() => {
     if (over === "done") round.score += round.lives * 10;
     round.over = over; round.at = Date.now();
     const list = [...best(), { s: round.score, r: round.ok, n: round.n, d: today(), at: round.at }].filter(b => b.s > 0).sort((a, b) => b.s - a.s || b.at - a.at).slice(0, 10);
-    put("game", { best: list, rounds: ((D.game && D.game.rounds) || 0) + 1 });
+    const w = weekStart(today());
+    put("game", { best: list, rounds: ((D.game && D.game.rounds) || 0) + 1, week: { w, p: pointsOf(D.game, w) + round.score } });
     put("round", round);
   };
   const restart = () => { round = blank(); board = false; sess = 0; cur = null; pick = null; order = null; shown = false; renderStudy(); scrollTo(0, 0); };
@@ -340,13 +375,31 @@ const quizCode = () => `;(() => {
     return list.length ? '<ol class="board">' + list.map((b, i) => '<li' + (round.over && b.at === round.at ? ' class="me"' : "") + '><i>' + (i + 1) + '</i><b>' + b.s + ' points</b><span>' + b.r + ' of ' + b.n + ' right, ' + day(b.d) + '</span></li>').join("") + '</ol>'
       : '<p>Finish a round and it goes up here.</p>';
   };
+  // FRIENDS. The page only keeps the link and the nickname: the script around it sends the points and gets the table
+  const weekStart = ${weekStart.toString()}, pointsOf = ${pointsOf.toString()}, ranked = ${ranked.toString()};
+  let players = window.__FRIENDS || [], trouble = "", note = "", asked = false, sure = false;
+  const LINK = ${LINK.toString()}, CLEAN = ${CLEAN.toString()};
+  const code = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => "abcdefghijklmnopqrstuvwxyz0123456789"[v % 36]).join("");
+  window.__setFriends = o => { players = o.players || []; trouble = o.error || ""; asked = true; if (round.over || board) { const a = document.activeElement; if (!a || a.tagName !== "INPUT") renderStudy(); } };
+  window.__left = () => del("leaving");
+  const friends = () => {
+    const f = D.friends, w = weekStart(today());
+    if (!f || !f.url) return '';
+    const mine = pointsOf(D.game, w), list = ranked(players.length ? players.map(r => (r.me ? { ...r, w, p: mine } : r)) : [{ n: f.n, w, p: mine, s: streak(), me: true }], w);
+    return '<h4>Friends this week</h4><ol class="board">' + list.map((r, i) => '<li' + (r.me ? ' class="me"' : "") + '><i>' + (i + 1) + '</i><span class="name">' + esc(r.n) + (r.me ? " (you)" : "") + '</span><b>' + r.p + '</b><i></i><span>' + r.s + " day streak" + '</span></li>').join("") + '</ol>'
+      + '<p class="why' + (trouble ? " bad" : "") + '">' + esc(trouble || (asked || players.length ? "Points of all rounds since Monday." : "Connecting to the leaderboard.")) + '</p>';
+  };
+  const joinForm = () => '<h4>Play with friends</h4><p>Type a nickname and paste the invite link that a friend sent you, or the link of your own leaderboard.</p><form class="join"><label>Nickname<input name="n" maxlength="16" autocomplete="off" required></label><label>Link<input name="l" type="url" autocomplete="off" autocapitalize="off" required></label><p class="why bad" hidden></p><button class="hot">Join</button></form>'
+    + '<p class="why">Your friends see your nickname, your points and your day streak.</p>';
   const drawEnd = () => {   // the end of a round, or the leaderboard alone
     const unseen = allCards().some(c => !prog(c.id)), top = best()[0], record = round.over && top && top.at === round.at;
     flash.classList.remove("sheet"); flash.classList.add("end");
     flash.innerHTML = round.over && !board
       ? sel(round.over === "done" ? "cheer" : "sad") + '<h3>' + (round.over === "done" ? "Round done" : "Out of lives") + '</h3><div class="total">' + round.score + ' points</div><p>' + round.ok + ' of ' + round.n + ' right' + (record ? ", your best round so far" : "") + '</p><p>' + fire() + ' in a row</p>'
-        + '<h4>Your best rounds</h4>' + rows() + '<div class="acts"><button class="hot" data-again>Play again</button>' + (unseen && !queueIds().some(id => !prog(id)) ? '<button class="plain" data-new>5 new cards</button>' : "") + '</div>'
-      : sel("happy") + '<h3>Leaderboard</h3><p>' + (D.game?.rounds || 0) + ' rounds played, ' + fire() + ' in a row</p><h4>Your best rounds</h4>' + rows() + '<div class="acts"><button class="hot" data-back>' + (round.over ? "Back" : round.n ? "Back to the round" : "Play") + '</button></div>';
+        + friends() + '<h4>Your best rounds</h4>' + rows() + '<div class="acts"><button class="hot" data-again>Play again</button>' + (unseen && !queueIds().some(id => !prog(id)) ? '<button class="plain" data-new>5 new cards</button>' : "") + '</div>'
+      : sel("happy") + '<h3>Leaderboard</h3><p>' + (D.game?.rounds || 0) + (D.game?.rounds === 1 ? ' round' : ' rounds') + ' played, ' + fire() + ' in a row</p>' + friends() + '<h4>Your best rounds</h4>' + rows() + (D.friends?.url ? '<p><button class="small" data-leave>' + (sure ? "Tap again to leave. Your name comes off the leaderboard" : "Leave the friends leaderboard") + '</button></p>' : joinForm())
+        + '<div class="acts"><button class="hot" data-back>' + (round.over ? "Back" : round.n ? "Back to the round" : "Play") + '</button>' + (D.friends?.url ? '<button class="plain" data-invite>' + (note || "Copy invite") + '</button>' : "") + '</div>';
+    note = "";
   };
   // Multiple choice: 4 options, then the concept behind the question. A card with no options keeps the old way
   const deck = new Map((window.__CARDS || []).map(c => [c.id, c])), usualStudy = renderStudy, flash = document.getElementById("flash");
@@ -378,6 +431,14 @@ const quizCode = () => `;(() => {
       + (done ? '<div aria-live="polite"><p class="say">' + esc(c.a) + '</p>' + (c.concept ? '<h4>The concept</h4><p>' + esc(c.concept) + '</p>' : "") + '</div>'
         + '<div class="acts"><button class="hot" data-g="' + (right ? 2 : 0) + '">Next question</button>' + (right ? '<button class="plain" data-g="1">I guessed</button>' : "") + '' + (round.undone ? "" : '<button class="plain" data-undo>Undo</button>') + '</div>' : "");
   };
+  flash.addEventListener("submit", e => {
+    e.preventDefault();
+    const n = e.target.n.value.replace(CLEAN, " ").trim(), found = LINK.exec(e.target.l.value.trim()), bad = e.target.querySelector(".bad");
+    if (!n || !found) { bad.hidden = false; bad.textContent = n ? "That isn't a leaderboard link. It starts with https://script.google.com and ends with /exec or a short code." : "Type a nickname first."; return; }
+    players = []; trouble = ""; asked = false; document.activeElement?.blur();
+    put("friends", { url: found[1], g: found[2] || code(10), id: code(16), n });
+    renderStudy(); scrollTo(0, 0);
+  });
   flash.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.o !== undefined && !b.disabled) { pick = { id: cur, i: +b.dataset.o }; shown = true; renderStudy(); }
@@ -385,7 +446,15 @@ const quizCode = () => `;(() => {
     else if (b.dataset.undo !== undefined) { round.undone = true; pick = null; shown = false; renderStudy(); }   // for a slip of the finger, once in a round
     else if (b.dataset.again !== undefined) restart();
     else if (b.dataset.new !== undefined) { const l = log(), t = today(); l.extra[t] = (l.extra[t] || 0) + 5; put("log", l); restart(); }
-    else if (b.dataset.back !== undefined) { board = false; renderStudy(); }
+    else if (b.dataset.invite !== undefined) {
+      const f = D.friends;
+      window.__COPY = f.url + "#" + f.g;
+      note = "Copied"; renderStudy();
+    } else if (b.dataset.leave !== undefined) {
+      if (!sure) { sure = true; renderStudy(); return; }
+      sure = false;
+      const { url, g, id } = D.friends; put("leaving", { url, g, id }); del("friends"); players = []; renderStudy();
+    } else if (b.dataset.back !== undefined) { board = false; renderStudy(); }
   });
   cur = null; renderStudy(); renderHead();
   const bar = document.getElementById("quizBar"), btn = document.getElementById("quizBtn");
@@ -408,8 +477,8 @@ const withQuiz = page => {
 
 // ----- full dashboard in the app -----
 const sleep = ms => new Promise(r => Timer.schedule(ms, false, r));
-async function openDashboard(deck, classes) {
-  const html = await loadDashboard();
+async function openDashboard(deck, classes, guest) {
+  let html = await loadDashboard();
   if (!html) {
     const a = new Alert();
     a.title = "Can't load your dashboard";
@@ -418,29 +487,48 @@ async function openDashboard(deck, classes) {
     await a.presentAlert();
     return;
   }
+  if (guest) html = html.split("+', Bari'").join("").replace(">Hi Bari<", ">Hi<").replace("Bari's study day", "Your study day");   // a friend's phone
   const safe = o => JSON.stringify(o).replace(/</g, "\\x3c");
-  const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CLASSES=" + safe(classes) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
+  const inject = "<script>window.__SAVED=" + safe(loadState()) + ";window.__CLASSES=" + safe(classes) + ";window.__FRIENDS=" + safe(savedFriends()) + ";window.__CARDS=" + safe(deck ? deck.cards : []) + ";</script>";
   const wv = new WebView();
   await wv.loadHTML(withQuiz(html).replace("<head>", () => "<head>" + inject).replace("</head>", () => LOOK + "</head>"), "https://bari-study.local/");
+  const ask = code => Promise.race([wv.evaluateJavaScript(code), sleep(1500).then(() => null)]);
   const save = async () => {
     try {
-      const s = await Promise.race([wv.evaluateJavaScript("JSON.stringify(window.__STATE||null)"), sleep(1500).then(() => null)]);
+      const s = await ask("JSON.stringify(window.__STATE||null)");
       if (s && s !== "null") write("state.json", s);
+      const copy = await ask("(()=>{const c=window.__COPY||'';window.__COPY='';return c})()");
+      if (copy) Pasteboard.copyString(invite(copy));
+    } catch (e) { }
+  };
+  // The leaderboard: at the start, when my points or my nickname change, and once a minute
+  let sent = "", sentAt = 0;
+  const share = async () => {
+    const D = loadState();
+    try {
+      if (D.leaving && (await askBoard(D.leaving, { op: "leave" })).left) { write("friends.json", "[]"); await ask("window.__left&&window.__left();0"); }
+      const now = JSON.stringify([D.friends || null, D.game || null, D.log && D.log.days]);
+      if (!D.friends || (now === sent && Date.now() - sentAt < 60000)) return;
+      sent = now; sentAt = Date.now();
+      const got = await syncFriends(D);
+      await ask("window.__setFriends&&window.__setFriends(" + safe(got) + ");0");
     } catch (e) { }
   };
   let open = true;
   const shown = wv.present(true).then(() => { open = false; });
-  while (open) { await sleep(2000); await save(); }
+  while (open) { await sleep(1000); await save(); await share(); }
   await shown;
   await save();
+  await share();
 }
 
-module.exports.run = async () => {
+module.exports.run = async (options = {}) => {
   const deck = await loadDeck(), classes = await loadClasses();
   if (config.runsInWidget) {
-    Script.setWidget(buildWidget(deck, loadState(), config.widgetFamily, classes));
+    const D = loadState(), { players } = await syncFriends(D);
+    Script.setWidget(buildWidget(deck, D, config.widgetFamily, classes, players));
   } else {
-    await openDashboard(deck, classes);
+    await openDashboard(deck, classes, options.guest);
   }
   Script.complete();
 };
